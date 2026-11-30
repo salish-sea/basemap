@@ -3,7 +3,7 @@
 #   scripts/glyphs.sh
 # - Noto Serif Regular, for the depth labels (decisions/017). Only the first block of 256
 #   characters is kept: a depth is digits, a space and "m".
-# - Work Sans Regular and Bold, for SalishSea.io's own labels on the map (decisions/029).
+# - Work Sans Regular, Medium and Bold, for SalishSea.io's own labels on the map (decisions/029).
 #   The first block holds × · ° and the no-break space; the block from 8192 holds en
 #   dashes and curly apostrophes.
 # Each font is fetched from its project at one commit and checked against its hash.
@@ -37,6 +37,8 @@ font "Noto Serif Regular" "$noto/fonts/NotoSerif/hinted/ttf/NotoSerif-Regular.tt
   19e72cd8d595fae5bd74a5206f5d938512e1183d4fed7abb1ec1be1d7efa5f88 0-255
 font "Work Sans Regular" "$work_sans/fonts/ttf/WorkSans-Regular.ttf" \
   c4df840f74d05fddda0e716c9991f6d176bb278e43c39c8817760bbcbfdad3c5 0-255 8192-8447
+font "Work Sans Medium" "$work_sans/fonts/ttf/WorkSans-Medium.ttf" \
+  46bd48f4185ed341f24600527a7506aa84263cfe2f1a61fa9485076b5c95026f 0-255 8192-8447
 font "Work Sans Bold" "$work_sans/fonts/ttf/WorkSans-Bold.ttf" \
   e32ca4477095e3b259915d3db0b2acd1091e9d142706a54ba3eb2dcc54184c41 0-255 8192-8447
 
