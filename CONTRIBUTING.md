@@ -21,7 +21,7 @@ On macOS, with Homebrew, `brew install gdal tippecanoe pmtiles webp uv`; `bsdtar
 - **An NVIDIA graphics card that Docker can use,** for drawing the image tiles (see [Building the whole coast](#building-the-whole-coast)).
 - **The publisher's key,** for uploading to tiles.salishsea.io, and the GitHub command line, `gh`, for announcing a version.
 
-Remaking the depth labels' serif glyphs, which are checked in, also needs `cargo install build_pbf_glyphs`.
+Remaking the glyphs of the depth labels' serif and of Work Sans, which are checked in, also needs `cargo install build_pbf_glyphs`.
 
 ## Making a change
 
@@ -35,7 +35,7 @@ The style is [style/style.ts](style/style.ts), built on Protomaps' light flavour
 
 ```sh
 pnpm install
-make             # every archive for a test window around Haro Strait, in build/window/; the fonts and icons, in build/assets/; and the labels' fonts, with the depth labels' serif, in build/fonts/
+make             # every archive for a test window around Haro Strait, in build/window/; the fonts and icons, in build/assets/; and the labels' fonts, with the depth labels' serif and Work Sans, in build/fonts/
 make serve       # the comparison page: our map beside the same map without its relief
 make images      # the image tiles, in build/window/images/: about 7 tiles a second in software, and about 100 on a graphics card
 make places      # the place lists a site can search, in build/window/places-*.json
@@ -101,7 +101,7 @@ See [decision 007](decisions/007-published-builds-are-dated-and-never-change.md)
 - **It tags the commit** with the version, and pushes the tag first ([scripts/release-tag.sh](scripts/release-tag.sh)). The checkout must be clean and on origin's `main`. A tag never moves: if a build fails and the fix is a new commit, that number is skipped.
 - **It stores each archive once,** as `archives/<archive>-<hash>.pmtiles`, named for its contents, and uploads only the ones not already there. A version that changes only the style uploads about 2 MB.
 - **It stores the image tiles once,** as `images/<hash>/`, named for their contents, and names them in the style ([decision 014](decisions/014-image-tiles-are-drawn-from-the-style-along-the-shore.md)). Their list, `tiles.txt`, goes up last, as the sign that they are all there.
-- **It uploads the fonts and icons** the style names, under a path for their commit, if they aren't there yet ([decision 010](decisions/010-fonts-and-icons-are-served-with-the-tiles.md)), and the labels' fonts, with the depth labels' serif, as `assets/fonts-<hash>/`, named for their contents ([decision 017](decisions/017-depth-labels-are-set-in-a-serif.md)). `scripts/serif_glyphs.sh` remakes the serif's glyphs.
+- **It uploads the fonts and icons** the style names, under a path for their commit, if they aren't there yet ([decision 010](decisions/010-fonts-and-icons-are-served-with-the-tiles.md)), and the labels' fonts, with the depth labels' serif and Work Sans, as `assets/fonts-<hash>/`, named for their contents ([decisions 017](decisions/017-depth-labels-are-set-in-a-serif.md) and [029](decisions/029-work-sans-is-published-for-salishsea-ios-own-labels.md)). `scripts/glyphs.sh` remakes the glyphs of both.
 - **It stores the place lists once,** as `places/<list>-<hash>.json`, named for their contents, and names them in the style ([decision 018](decisions/018-the-names-the-map-labels-are-published-as-lists.md)).
 - **It writes an index page,** `<version>/index.html` ([scripts/version_index.ts](scripts/version_index.ts)), with `names.tsv` beside it ([scripts/version_names.ts](scripts/version_names.ts)). The page shows the version's map and every name it labels, and links every file the version is made of. Without it, the style would be the only record of which image tiles, place lists and archives belong to a version, since those are named for their contents.
 - **It uploads `style.json` last,** as the sign that the version is complete, and refuses a version that already has one. To finish a publish that failed partway, run it again from the same commit.

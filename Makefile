@@ -118,13 +118,14 @@ $(ASSETS)sprites/v4/light@2x.png:
 	curl -sSfL -o $(ASSETS:/=.part)/sprites/LICENSE.md $(ICONS_LICENCE)
 	mv $(ASSETS:/=.part) $(ASSETS)
 
-# The labels' fonts as a published style serves them: Protomaps' three, and the depth
-# labels' serif, built by scripts/serif_glyphs.sh and checked in (decisions/017). They are
-# published together, because a style names one place for all its fonts. The script names
-# the serif's version, so the folder is rebuilt when it changes. (The glyphs' own paths have
+# The labels' fonts as a published style serves them: Protomaps' three, the depth labels'
+# serif (decisions/017), and Work Sans for SalishSea.io's own labels (decisions/029), the
+# last two built by scripts/glyphs.sh and checked in. They are published together, because
+# a style names one place for all its fonts. The script names the fonts' versions, so the
+# folder is rebuilt when they change. (The glyphs' own paths have
 # spaces in them, which Make can't take as prerequisites.)
 fonts: build/fonts/OFL.txt
-build/fonts/OFL.txt: $(ASSETS)sprites/v4/light@2x.png scripts/serif_glyphs.sh
+build/fonts/OFL.txt: $(ASSETS)sprites/v4/light@2x.png scripts/glyphs.sh
 	rm -rf build/fonts build/fonts.part && mkdir -p build/fonts.part
 	cp -R $(ASSETS)fonts/. build/fonts.part/
 	cp -R style/fonts/. build/fonts.part/

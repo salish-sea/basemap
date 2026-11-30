@@ -17,7 +17,8 @@
 #   assets/basemaps-assets-<commit>/   the labels' fonts and the icons, uploaded once for
 #                                      each commit of Protomaps' assets (decisions/010)
 #   assets/fonts-<hash>/               the labels' fonts with the depth labels' serif
-#                                      (decisions/017), named for their contents
+#                                      (decisions/017) and Work Sans (decisions/029),
+#                                      named for their contents
 #   assets/landmark-icons-<hash>/      the landmarks' sprite (decisions/015), named for its
 #                                      contents
 #   places/<list>-<hash>.json          the names the map labels, as lists a site can search
@@ -121,9 +122,10 @@ if ! aws s3api head-object --bucket "$bucket" --key "$done_marker" >/dev/null 2>
     --cache-control "$year"
 fi
 
-# The labels' fonts, Protomaps' and the depth labels' serif together (decisions/017), named
-# for every file in them, by path and contents. Their licence goes up last, as the sign that
-# the rest are there.
+# The labels' fonts, Protomaps', the depth labels' serif (decisions/017) and Work Sans
+# (decisions/029) together, named for every file in them, by path and contents. The glyphs
+# go up first, then Work Sans's licence, then the Noto fonts' licence, last, as the sign
+# that the rest are there.
 hash=$(node -e 'const fs = require("fs"), path = require("path"); const h = require("crypto").createHash("sha256");
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
   for (const f of walk("build/fonts").sort()) { h.update(path.relative("build/fonts", f)); h.update(fs.readFileSync(f)); }
@@ -133,7 +135,9 @@ if aws s3api head-object --bucket "$bucket" --key "$fonts/OFL.txt" >/dev/null 2>
   echo "$fonts is already there"
 else
   aws s3 cp --only-show-errors --no-overwrite --recursive build/fonts "s3://$bucket/$fonts" \
-    --exclude OFL.txt --content-type application/x-protobuf --cache-control "$year"
+    --exclude '*.txt' --content-type application/x-protobuf --cache-control "$year"
+  aws s3 cp --only-show-errors --no-overwrite build/fonts/OFL-WorkSans.txt "s3://$bucket/$fonts/OFL-WorkSans.txt" \
+    --content-type text/plain --cache-control "$year"
   aws s3 cp --only-show-errors --no-overwrite build/fonts/OFL.txt "s3://$bucket/$fonts/OFL.txt" \
     --content-type text/plain --cache-control "$year"
 fi
