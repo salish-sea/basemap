@@ -4,6 +4,8 @@ What changed in each version of the basemap, for someone using it, newest first.
 
 ## Unreleased
 
+- Work Sans Regular and Bold are published with the other fonts, so a site that draws its own labels on the map can set them in Work Sans, as SalishSea.io's are to be: name `Work Sans Regular` or `Work Sans Bold` in a layer's `text-font`. They hold English text with ×, ·, °, en dashes and curly apostrophes. The basemap's own labels are unchanged ([decision 029](decisions/029-work-sans-is-published-for-salishsea-ios-own-labels.md)).
+
 ## 2026.11.4 — 2026-11-25
 
 [Index page](https://tiles.salishsea.io/2026.11.4/index.html) · [Changes](https://github.com/salish-sea/basemap/compare/2026.11.3...2026.11.4)

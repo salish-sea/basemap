@@ -35,8 +35,8 @@ export interface Options {
   base: string;
   /** Where the fonts and icons are, ending in a slash: by default on tiles.salishsea.io; `/<ASSETS_PATH>` while developing, from build/. */
   assets?: string;
-  /** Where the labels' fonts are, ending in a slash, if not in `assets`: Protomaps' fonts and
-   * the depth labels' serif, together (decisions/017). A style that draws the depth labels needs it. */
+  /** Where the labels' fonts are, ending in a slash, if not in `assets`: Protomaps' fonts, the
+   * depth labels' serif (decisions/017) and Work Sans (decisions/029), together. A style that draws the depth labels needs it. */
   glyphs?: string;
   /** The landmarks' own sprite (decisions/015), without its extension: by default `/sprites/landmarks`, from build/ while developing; a published version names it on tiles.salishsea.io. */
   landmarkIcons?: string;
