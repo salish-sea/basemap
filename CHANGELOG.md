@@ -4,6 +4,10 @@ What changed in each version of the basemap, for someone using it, newest first.
 
 ## Unreleased
 
+## 2026.11.5 — 2026-11-30
+
+[Index page](https://tiles.salishsea.io/2026.11.5/index.html) · [Changes](https://github.com/salish-sea/basemap/compare/2026.11.4...2026.11.5)
+
 - A new list, `places-outlines.json`, holds the outlines of the Salish Sea's islands: 503 islands from the US and Canadian gazetteers, each the land its point is on, from NOAA's charts and British Columbia, simplified to about 90 m. Where the land joins two named islands, it is cut at the narrow neck between them, so Maury Island is apart from Vashon. A site can measure how far a sighting was from an island's shore rather than its middle. The style names it under `salishsea:places` as `outlines`. Nothing in it comes from OpenStreetMap ([decision 030](decisions/030-islands-are-published-as-outlines-from-government-data.md)).
 - Work Sans Regular, Medium and Bold are published with the other fonts, so a site that draws its own labels on the map can set them in Work Sans, as SalishSea.io's are to be: name `Work Sans Regular`, `Work Sans Medium` or `Work Sans Bold` in a layer's `text-font`. They hold English text with ×, ·, °, en dashes and curly apostrophes. The basemap's own labels are unchanged ([decision 029](decisions/029-work-sans-is-published-for-salishsea-ios-own-labels.md)).
 
