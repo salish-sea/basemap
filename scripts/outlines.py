@@ -59,7 +59,7 @@ import shapely.ops
 from shapely.ops import unary_union
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from regions import gazetteer_places, lines  # noqa: E402
+from regions import gazetteer_places, km, lines  # noqa: E402
 
 # A name for a group of islands, which the gazetteers give only a point.
 GROUP = re.compile(r"\b(Islands|Islets|Rocks|Group)$")
@@ -262,7 +262,7 @@ def main():
             skipped["off the land"] += 1
             continue
         names = on.setdefault(int(hit[0]), [])
-        if not any(n[0] == name and math.dist((n[1], n[2]), (x, y)) < 0.02 for n in names):
+        if not any(n[0] == name and km((n[1], n[2]), (x, y)) < 2 for n in names):
             names.append((name, x, y, sid))
 
     groups = []  # each piece of land's islands, as (island, land) pairs, published together
