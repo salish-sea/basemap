@@ -257,13 +257,15 @@ def gazetteer_places(gnis_files, cgn_file):
     """Islands and towns from the two gazetteers, to tell repeated water names apart: GNIS's
     islands and populated places; CGNDB's islands, cities, towns, villages, district
     municipalities and communities, by their English or undetermined names only, so a rule
-    never picks an Indigenous name for a card (Peter, 2026-10-28)."""
+    never picks an Indigenous name for a card (Peter, 2026-10-28). Each is (name, lon, lat,
+    kind, id), the id being the gazetteer's own: "GNIS <feature id>" or "CGNDB <key>"."""
     places = []
     for path in gnis_files:
         for r in csv.DictReader(open(path, encoding="utf-8-sig"), delimiter="|"):
             kind = {"Island": "island", "Populated Place": "town"}.get(r["feature_class"])
             if kind and "(historical)" not in r["feature_name"]:
-                places.append((r["feature_name"], float(r["prim_long_dec"]), float(r["prim_lat_dec"]), kind))
+                places.append((r["feature_name"], float(r["prim_long_dec"]), float(r["prim_lat_dec"]), kind,
+                               f"GNIS {r['feature_id']}"))
     towns = {"CITY", "TOWN", "VILG", "MUN1"}
     for r in csv.DictReader(open(cgn_file, encoding="utf-8-sig")):
         if r["ISO Language Code"] not in ("eng", "und"):
@@ -271,7 +273,8 @@ def gazetteer_places(gnis_files, cgn_file):
         kind = "island" if r["Concise Code"] == "ISL" else "town" if r["Concise Code"] in towns or (
             r["Concise Code"] == "UNP" and r["Generic Term"] == "Community") else None
         if kind:
-            places.append((r["Geographical Name"], float(r["Longitude"]), float(r["Latitude"]), kind))
+            places.append((r["Geographical Name"], float(r["Longitude"]), float(r["Latitude"]), kind,
+                           f"CGNDB {r['CGNDB ID']}"))
     return places
 
 

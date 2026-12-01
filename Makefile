@@ -93,7 +93,8 @@ ARCHIVE_FILES := $(IMAGE_ARCHIVES) $(OUT)/landmarks.pmtiles $(OUT)/routes.pmtile
 archives: assets fonts build/sprites/landmarks.png $(ARCHIVE_FILES)
 images: $(OUT)/images/done
 # The names the map labels, as lists a site can search, and the parks on the shore (decisions/018).
-places: $(OUT)/places-gazetteers.json $(OUT)/places-osm.json $(OUT)/places-parks.json $(OUT)/places-regions.json
+places: $(OUT)/places-gazetteers.json $(OUT)/places-osm.json $(OUT)/places-parks.json $(OUT)/places-regions.json \
+  $(OUT)/places-outlines.json
 # The sea as a grid, for measuring distance by water (decisions/028).
 water: $(OUT)/water-mask.png $(OUT)/water-mask.json
 
@@ -418,6 +419,14 @@ $(OUT)/regions.pmtiles: $(OUT)/regions.geojsons
 # The regions as a list a site can read, beside the place lists, to name where a sighting was.
 $(OUT)/places-regions.json: $(OUT)/regions.geojsons scripts/regions_list.ts
 	node scripts/regions_list.ts $< $@
+# The outlines of the Salish Sea's islands, from the same land, the water mask and the
+# gazetteers, for measuring how far a sighting was from an island's shore (decisions/030).
+# Over the search lists' box (scripts/places.py, SEARCH_AREA), clipped to the regions' on the window.
+OUTLINES_BBOX := $(if $(filter coast,$(REGION)),-126.0$(comma)47.0$(comma)-122.0$(comma)50.5,$(REGIONS_BBOX))
+$(OUT)/places-outlines.json: $(OUT)/region-land.geojsons $(OUT)/water-mask.png $(OUT)/water-mask.json $(GNIS) $(CGN) \
+    scripts/outlines.py scripts/regions.py
+	uv run -q scripts/outlines.py $(OUT)/region-land.geojsons $(OUT)/water-mask.png $@ \
+	  $(addprefix --gnis=,$(GNIS)) --cgn=$(CGN) --bbox=$(OUTLINES_BBOX)
 
 # Every name is kept (-r1); each leaves the tiles below its own zoom.
 $(OUT)/marine.pmtiles: $(OUT)/names.geojsons $(OUT)/boundary.geojsons
