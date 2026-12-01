@@ -432,7 +432,7 @@ $(OUTLINES_SETTINGS): FORCE
 $(OUT)/places-outlines.json: $(OUT)/region-land.geojsons $(OUT)/water-mask.png $(OUT)/water-mask.json $(GNIS) $(CGN) \
     scripts/outlines.py scripts/regions.py $(OUTLINES_SETTINGS)
 	uv run -q scripts/outlines.py $(OUT)/region-land.geojsons $(OUT)/water-mask.png $@ \
-	  $(addprefix --gnis=,$(GNIS)) --cgn=$(CGN) --bbox=$(OUTLINES_BBOX)
+	  $(addprefix --gnis=,$(GNIS)) --cgn=$(CGN) --bbox=$(OUTLINES_BBOX) --land-bbox=$(REGIONS_BBOX)
 
 # Every name is kept (-r1); each leaves the tiles below its own zoom.
 $(OUT)/marine.pmtiles: $(OUT)/names.geojsons $(OUT)/boundary.geojsons

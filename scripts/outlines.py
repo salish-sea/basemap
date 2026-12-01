@@ -4,7 +4,8 @@
 # ///
 """The outlines of the Salish Sea's islands, from government data only (decisions/030).
 
-    uv run scripts/outlines.py LAND.geojsons MASK.png OUT.json --gnis=GNIS_WA.txt ... --cgn=CGN_BC.csv --bbox=W,S,E,N
+    uv run scripts/outlines.py LAND.geojsons MASK.png OUT.json --gnis=GNIS_WA.txt ... --cgn=CGN_BC.csv \\
+        --bbox=W,S,E,N --land-bbox=W,S,E,N
 
 Reads the charts' and the province's land (scripts/region_land.py), the water mask that
 scripts/regions.py writes with the JSON beside it that places it, and the islands the two
@@ -213,12 +214,15 @@ def inside_point(g, x, y):
     here = shapely.Point(round(x, 5), round(y, 5))
     if g.covers(here):
         return here.x, here.y
-    near = shapely.ops.nearest_points(g, here)[0]
-    near = shapely.Point(round(near.x, 5), round(near.y, 5))
-    if g.covers(near):
-        return near.x, near.y
-    p = g.point_on_surface()
-    return round(p.x, 5), round(p.y, 5)
+    # The nearest point of the outline, then, if rounding leaves it outside, a step at a time
+    # (about a metre each) toward a point well inside.
+    near, deep = shapely.ops.nearest_points(g, here)[0], g.point_on_surface()
+    for i in range(1000):
+        f = i / max(near.distance(deep) / 0.00001, 1)
+        at = shapely.Point(round(near.x + (deep.x - near.x) * min(f, 1), 5), round(near.y + (deep.y - near.y) * min(f, 1), 5))
+        if g.covers(at):
+            return at.x, at.y
+    return round(deep.x, 5), round(deep.y, 5)
 
 
 def main():
@@ -229,13 +233,14 @@ def main():
     ap.add_argument("--gnis", action="append", required=True)
     ap.add_argument("--cgn", required=True)
     ap.add_argument("--bbox", required=True, help="the islands' points must lie in this box")
+    ap.add_argument("--land-bbox", required=True, help="the box LAND was clipped to (scripts/region_land.py's --bbox)")
     a = ap.parse_args()
     W, S, E, N = map(float, a.bbox.split(","))
     inside = box(W, S, E, N)
 
-    # The land within a margin of the box, clipped to where the land was drawn, its pieces merged.
+    # The land within a margin of the box, and within the box the land was clipped to, its pieces merged.
     features = [f for f in lines(a.land) if f["properties"]["source"] != "lock"]
-    drawn = box(*shapely.total_bounds([shape(f["geometry"]) for f in features]))
+    drawn = box(*map(float, a.land_bbox.split(",")))
     window = inside.buffer(0.3, join_style="mitre").intersection(drawn)
     merged = unary_union([shape(f["geometry"]).intersection(window) for f in features])
     parts = [p for p in getattr(merged, "geoms", [merged]) if p.geom_type == "Polygon"]
@@ -278,22 +283,30 @@ def main():
             groups.append([(names[0], land)])
             continue
         owner = owner or max(names, key=lambda n: sea.km_from(n[1], n[2]))
-        cuts = []
+        # Each smaller name's side of its neck, found on the whole piece of land, so that in a
+        # chain of three islands the middle one's cut doesn't hide the far one's.
+        whole, cuts = land, []
         for n in names:
             if n is owner:
                 continue
             # Vancouver Island is too big to draw at 11 m, so only the land near each smaller name
             # is cut; other land is cut whole.
-            near = land.intersection(shapely.Point(n[1], n[2]).buffer(REACH)) if owner[0] in OWNERS else land
+            near = whole.intersection(shapely.Point(n[1], n[2]).buffer(REACH)) if owner[0] in OWNERS else whole
             found = cut(near, (n[1], n[2]), (owner[1], owner[2]) if near.contains(shapely.Point(owner[1], owner[2])) else None)
             if found is None:
                 continue
-            own = land.intersection(found[0])
+            own = whole.intersection(found[0])
             if own.is_empty:
                 continue
-            land = land.difference(own)
             cuts.append((n, own))
             necks.append((n[0], owner[0], round(found[1])))
+        # Where one side holds another, as the middle island's side holds the far one's, the
+        # smaller is taken out of the larger.
+        cuts.sort(key=lambda c: c[1].area)
+        cuts = [(n, unary_union([own] if not i else [own.difference(unary_union([g for _, g in cuts[:i]]))]))
+                for i, (n, own) in enumerate(cuts)]
+        cuts = [(n, g) for n, g in cuts if not g.is_empty]
+        land = whole.difference(unary_union([g for _, g in cuts])) if cuts else whole
         # What is left is the owner's, except pieces the grid didn't draw, such as a pier
         # narrower than a cell, cut off from the rest: each goes with the part it is nearest.
         left = sorted(getattr(land, "geoms", [land]), key=lambda p: -p.area)
