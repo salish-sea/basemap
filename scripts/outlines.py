@@ -84,8 +84,9 @@ MIN_KM2 = 0.01
 ABOUT = {
     "about": "Outlines of the Salish Sea's islands, the land each island named in the two gazetteers is on, "
              "cut at the narrowest neck where two named islands are joined; for measuring how far a point is "
-             "from an island's shore. Names and points are the gazetteers' own: they are not always the names "
-             "people use, and islands with no land of their own, groups of islands and islands under about "
+             "from an island's shore. Names are the gazetteers' own, and not always the names people use; each "
+             "point is the gazetteer's, or, for a few small islands whose point simplifying left outside, a point "
+             "just inside the nearest shore. Islands with no land of their own, groups of islands and islands under about "
              "100 m across have no outline",
     "sources": [
         "Geographic Names Information System, U.S. Geological Survey (public domain)",
