@@ -18,22 +18,26 @@ whose point is inside the box takes the land its point is on, touching pieces me
 - not a group's name ("Wasp Islands", "Deer Group"): the gazetteers give a group only a point,
   which lands on one of its islands;
 - the point on the land, not off it: a rock the charts don't draw as land has no outline;
-- not on the mainland (the land that reaches the box's eastern edge), where British Columbia's
-  land holds islands in its rivers and lakes;
+- not on land the box (with a margin) cuts: the mainland, where British Columbia's land holds
+  islands in its rivers and lakes, or, on a small build, an island only partly in the box.
+  Vancouver Island alone is published cut, at 126.3°W;
 - land that touches the sea, in the water mask.
 
 Land that several names share is cut at its narrowest neck between them, so that Maury Island
 is its own and not Vashon's: the land is drawn on a grid of about 11 m (Vancouver Island's only
-within REACH of each smaller name) and shrunk a cell at a time until that name's point is on a different piece from the owner's;
-the pieces are then grown back through the land. A neck wider than NECK_M is no join, and the
+within REACH of each smaller name) and shrunk evenly, half a cell at a time, until that name's
+point is on a different piece from the owner's; the pieces are then grown back through the
+land, and any land left over joins the part it is nearest. A neck wider than NECK_M is no join, and the
 smaller name has no outline: it is then a point inside the larger island's land, such as an
 islet the province draws joined to Vancouver Island, an island in a lake that British
 Columbia's land fills in, or Utah Rock, which GNIS calls an island in the middle of San Juan
 Island. The land's owner is the name farthest from the sea, except that Vancouver Island owns
 its own land, because islands in its lakes lie farther from the sea than its own point.
 
-Outlines are simplified to about 90 m, the water mask's cell, and an island that doesn't
-survive that, under about 100 m across, has none.
+Outlines are simplified to about 90 m, the water mask's cell, those of one piece of land together
+so that they still meet; an island under a hectare (about 100 m across) has none. Each island's
+point is the gazetteer's, or, where simplifying has left it just outside the outline, the
+nearest point inside.
 """
 
 import argparse
@@ -50,6 +54,7 @@ from rasterio.features import rasterize, shapes
 from rasterio.transform import from_bounds
 from scipy import ndimage
 from shapely.geometry import box, mapping, shape
+import shapely.ops
 from shapely.ops import unary_union
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -58,7 +63,7 @@ from regions import gazetteer_places, lines  # noqa: E402
 # A name for a group of islands, which the gazetteers give only a point.
 GROUP = re.compile(r"\b(Islands|Islets|Rocks|Group)$")
 # The widest neck at which joined land is cut between two names: wide enough for the isthmus
-# at Portage between Vashon and Maury (134 m), narrow enough that a name whose point merely
+# at Portage between Vashon and Maury (about 111 m), narrow enough that a name whose point merely
 # lies on a larger island's land (Johnstone Island, 289 m) takes none of it.
 NECK_M = 150
 # The land is cut on a grid of this many degrees of latitude, about 11 m.
@@ -71,6 +76,9 @@ OWNERS = {"Vancouver Island"}
 SIMPLIFY = 0.0008
 # Coordinates are written to this many decimals: about 10 m.
 DECIMALS = 4
+# An island smaller than this, in km², has no outline: under about 100 m across, its point
+# says as much.
+MIN_KM2 = 0.01
 
 ABOUT = {
     "about": "Outlines of the Salish Sea's islands, the land each island named in the two gazetteers is on, "
@@ -90,10 +98,6 @@ ABOUT = {
     "attribution": "Contains information licensed under the Open Government Licence – Canada "
                    "and the Open Government Licence – British Columbia",
 }
-
-
-def km2(g):
-    return g.area * 111.32 ** 2 * math.cos(math.radians(g.centroid.y))
 
 
 class Sea:
@@ -131,28 +135,32 @@ class Sea:
             k = math.cos(math.radians(self.N - self.water.shape[0] * self.cy / 2))
             self.dist = ndimage.distance_transform_edt(~self.water, sampling=(self.cy * 111.32, self.cx * 111.32 * k))
         r, c = self.cell(x, y)
+        r, c = min(max(r, 0), self.dist.shape[0] - 1), min(max(c, 0), self.dist.shape[1] - 1)
         return float(self.dist[r, c])
 
 
 def cut(land, name_at, owner_at):
-    """The part of `land` beyond its narrowest neck from `owner_at`, on `name_at`'s side, or None
-    if the neck is wider than NECK_M. `owner_at` None stands for the land farthest from the sea."""
+    """The land on `name_at`'s side of the narrowest neck between it and `owner_at`, as a polygon
+    on the grid, with the neck's width in metres; or None if the neck is wider than NECK_M.
+    `owner_at` None stands for the land farthest from the sea."""
     W, S, E, N = land.buffer(0.002).bounds
     k = math.cos(math.radians((S + N) / 2))
     cols, rows = math.ceil((E - W) / (CELL / k)), math.ceil((N - S) / CELL)
     T = from_bounds(W, S, E, N, cols, rows)
     grid = rasterize([(land, 1)], out_shape=(rows, cols), transform=T, dtype=np.uint8) == 1
+    # How far each cell of land is from the land's edge, in cells, the same in every direction.
+    inland = ndimage.distance_transform_edt(grid)
 
     def at(xy):
         return min(max(int((N - xy[1]) / (N - S) * rows), 0), rows - 1), min(max(int((xy[0] - W) / (E - W) * cols), 0), cols - 1)
 
-    points = [at(name_at), at(owner_at) if owner_at else np.unravel_index(np.argmax(ndimage.distance_transform_edt(grid)), grid.shape)]
-    cross = ndimage.generate_binary_structure(2, 1)
-    core = grid
-    for r in range(math.floor(NECK_M / (2 * CELL * 111_320)) + 1):
-        if r:
-            core = ndimage.binary_erosion(core, cross)
-        lab, count = ndimage.label(core)
+    points = [at(name_at), at(owner_at) if owner_at else np.unravel_index(np.argmax(inland), grid.shape)]
+    square = np.ones((3, 3), bool)
+    cell_m = CELL * 111_320
+    # Shrink the land half a cell at a time, by keeping only what lies farther than `t` from its
+    # edge, until the two points are on separate pieces: a neck about 2t wide has then closed.
+    for t in np.arange(0, NECK_M / 2 / cell_m + 0.5, 0.5):
+        lab, count = ndimage.label(inland > t, structure=square)
         if not count:
             return None
         # Each point's piece: the one whose cell is nearest it.
@@ -162,26 +170,55 @@ def cut(land, name_at, owner_at):
             break
     else:
         return None
+    neck = 2 * t * cell_m
+    if neck > NECK_M:
+        return None
     # Grow the two pieces back through the land, a ring at a time; the rest of the land, cut
     # off from both by the shrinking, joins whichever reaches it first.
     seeds = np.where(lab == mine, 1, np.where(lab == theirs, 2, 0)).astype(np.int32)
     while True:
-        grown = ndimage.grey_dilation(seeds, footprint=cross) * (grid & (seeds == 0))
+        grown = ndimage.grey_dilation(seeds, footprint=square) * (grid & (seeds == 0))
         if not grown.any():
             break
         seeds = np.where(seeds == 0, grown, seeds)
     # A cell past the land's edge goes with the part beside it, so that the part keeps the
     # land's own shore when it is cut from the land below.
-    part = (seeds == 1) | (ndimage.binary_dilation(seeds == 1, cross) & ~grid)
+    part = (seeds == 1) | (ndimage.binary_dilation(seeds == 1, square) & ~grid)
     polys = [shape(g) for g, v in shapes(part.astype(np.uint8), mask=part, transform=T) if v == 1]
-    return land.intersection(unary_union(polys)) if polys else None
+    return (unary_union(polys), neck) if polys else None
 
 
-def written(g):
-    """The outline as it is published: simplified to about 90 m, to about 10 m; None if too small."""
-    out = shapely.set_precision(shapely.simplify(g, SIMPLIFY, preserve_topology=True), 10 ** -DECIMALS)
-    out = unary_union([p for p in getattr(out, "geoms", [out]) if p.geom_type == "Polygon" and not p.is_empty])
-    return out if not out.is_empty and out.area >= 0.5 * g.area else None
+def km2(g):
+    return g.area * 111.32 ** 2 * math.cos(math.radians(g.centroid.y))
+
+
+def written(gs):
+    """The outlines of one piece of land as they are published, simplified together to about
+    90 m so that neighbours still meet, to about 10 m. None for an island under MIN_KM2, or one
+    that the simplification doesn't keep half of."""
+    # Only the polygons: cutting land can leave a shared edge or corner beside them.
+    gs = [unary_union([p for p in getattr(g, "geoms", [g]) if p.geom_type in ("Polygon", "MultiPolygon")]) for g in gs]
+    simple = shapely.coverage_simplify(np.array(gs), SIMPLIFY) if len(gs) > 1 else [shapely.simplify(gs[0], SIMPLIFY, preserve_topology=True)]
+    out = []
+    for g, s in zip(gs, simple):
+        s = shapely.set_precision(s, 10 ** -DECIMALS)
+        s = unary_union([p for p in getattr(s, "geoms", [s]) if p.geom_type == "Polygon" and not p.is_empty])
+        out.append(s if km2(g) >= MIN_KM2 and not s.is_empty and s.area >= 0.5 * g.area else None)
+    return out
+
+
+def inside_point(g, x, y):
+    """The gazetteer's point, or, where the simplified outline has left it just outside, the
+    nearest point inside, so that a site can tell an island's point is on its outline."""
+    here = shapely.Point(round(x, 5), round(y, 5))
+    if g.covers(here):
+        return here.x, here.y
+    near = shapely.ops.nearest_points(g, here)[0]
+    near = shapely.Point(round(near.x, 5), round(near.y, 5))
+    if g.covers(near):
+        return near.x, near.y
+    p = g.point_on_surface()
+    return round(p.x, 5), round(p.y, 5)
 
 
 def main():
@@ -203,12 +240,12 @@ def main():
     merged = unary_union([shape(f["geometry"]).intersection(window) for f in features])
     parts = [p for p in getattr(merged, "geoms", [merged]) if p.geom_type == "Polygon"]
     tree = shapely.STRtree(parts)
-    east = shapely.LineString([(window.bounds[2], window.bounds[1]), (window.bounds[2], window.bounds[3])])
     sea = Sea(a.mask, window)
 
-    # The islands on each piece of land.
+    # The islands on each piece of land; a name given twice within 2 km is one island (GNIS
+    # lists a few twice), while two of one name farther apart are two.
     on = {}
-    skipped = {"group": 0, "off the land": 0, "mainland": 0, "inland": 0}
+    skipped = {"group": 0, "off the land": 0, "on land the box cuts, such as the mainland": 0, "inland": 0}
     for name, x, y, kind, sid in gazetteer_places(a.gnis, a.cgn):
         if kind != "island" or not inside.contains(shapely.Point(x, y)):
             continue
@@ -219,48 +256,67 @@ def main():
         if not len(hit):
             skipped["off the land"] += 1
             continue
-        j = int(hit[0])
-        names = on.setdefault(j, {})
-        names.setdefault(name, (name, x, y, sid))  # GNIS lists a few islands twice
-    islands = []
-    for j, names in on.items():
+        names = on.setdefault(int(hit[0]), [])
+        if not any(n[0] == name and math.dist((n[1], n[2]), (x, y)) < 0.02 for n in names):
+            names.append((name, x, y, sid))
+
+    groups = []  # each piece of land's islands, as (island, land) pairs, published together
+    necks = []
+    for j, names in sorted(on.items()):
         land = parts[j]
-        if land.distance(east) < 1e-9:
-            skipped["mainland"] += len(names)
+        names.sort(key=lambda n: (n[0], n[3]))
+        owner = next((n for n in names if n[0] in OWNERS), None)
+        # Land the box cuts is not all there: the mainland, or, on a small build, part of an
+        # island. Only Vancouver Island is published cut, at 126.3°W on the coast's build.
+        if land.distance(window.exterior) < 1e-9 and owner is None:
+            skipped["on land the box cuts, such as the mainland"] += len(names)
             continue
         if not sea.touches(land):
             skipped["inland"] += len(names)
             continue
-        names = sorted(names.values())
         if len(names) == 1:
-            islands.append((names[0], land))
+            groups.append([(names[0], land)])
             continue
-        owner = next((n for n in names if n[0] in OWNERS), None) or max(names, key=lambda n: sea.km_from(n[1], n[2]))
-        rest, joined = land, 0
+        owner = owner or max(names, key=lambda n: sea.km_from(n[1], n[2]))
+        cuts = []
         for n in names:
             if n is owner:
                 continue
             # Vancouver Island is too big to draw at 11 m, so only the land near each smaller name
-            # is cut; other land is cut whole, so that which name owns it doesn't matter.
+            # is cut; other land is cut whole.
             near = land.intersection(shapely.Point(n[1], n[2]).buffer(REACH)) if owner[0] in OWNERS else land
-            own = cut(near, (n[1], n[2]), (owner[1], owner[2]) if near.contains(shapely.Point(owner[1], owner[2])) else None)
-            if own is None or own.is_empty:
+            found = cut(near, (n[1], n[2]), (owner[1], owner[2]) if near.contains(shapely.Point(owner[1], owner[2])) else None)
+            if found is None:
                 continue
-            islands.append((n, own))
-            rest = rest.difference(own)
-            joined += 1
-        islands.append((owner, rest))
-        print(f"{owner[0]}: cut from {joined} of {len(names) - 1} other names on its land", file=sys.stderr)
+            own = land.intersection(found[0])
+            if own.is_empty:
+                continue
+            land = land.difference(own)
+            cuts.append((n, own))
+            necks.append((n[0], owner[0], round(found[1])))
+        # What is left is the owner's, except pieces the grid didn't draw, such as a pier
+        # narrower than a cell, cut off from the rest: each goes with the part it is nearest.
+        left = sorted(getattr(land, "geoms", [land]), key=lambda p: -p.area)
+        body = next((p for p in left if p.covers(shapely.Point(owner[1], owner[2]))), left[0])
+        shares = [[body]] + [[g] for _, g in cuts]
+        for p in left:
+            if p is not body:
+                shares[min(range(len(shares)), key=lambda i: shares[i][0].distance(p))].append(p)
+        groups.append([(owner, unary_union(shares[0]))] + [(n, unary_union(s)) for (n, _), s in zip(cuts, shares[1:])])
+    for name, owner, neck in sorted(necks, key=lambda c: c[2]):
+        print(f"{name} cut from {owner} at a neck of about {neck} m", file=sys.stderr)
 
     out, small = [], 0
-    for (name, x, y, sid), g in sorted(islands, key=lambda i: (i[0][0], i[0][3])):
-        g = written(g)
-        if g is None:
-            small += 1
-            continue
-        out.append({"type": "Feature",
-                    "properties": {"name": name, "kind": "island", "lon": round(x, 5), "lat": round(y, 5), "id": sid},
-                    "geometry": mapping(g)})
+    for group in groups:
+        for ((name, x, y, sid), _), g in zip(group, written([g for _, g in group])):
+            if g is None:
+                small += 1
+                continue
+            lon, lat = inside_point(g, x, y)
+            out.append({"type": "Feature",
+                        "properties": {"name": name, "kind": "island", "lon": lon, "lat": lat, "id": sid},
+                        "geometry": mapping(g)})
+    out.sort(key=lambda f: (f["properties"]["name"], f["properties"]["id"]))
     with open(a.out + ".new", "w") as f:
         json.dump({"type": "FeatureCollection", **ABOUT, "features": out}, f, ensure_ascii=False, separators=(",", ":"))
     os.replace(a.out + ".new", a.out)
