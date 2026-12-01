@@ -28,7 +28,7 @@ const images: string | undefined = style.metadata?.['salishsea:images'];
 const places: Record<string, string> = style.metadata?.['salishsea:places'] ?? {};
 const lists = Object.entries(places).map(([name, url]) => {
   const list = JSON.parse(readFileSync(`${src}/places-${name}.json`, 'utf8'));
-  return `<li><p>${link(url)}</p><p>${escape(list.about)}. ${(list.places ?? list.features).length.toLocaleString('en')} ${list.features ? 'regions' : 'places'}. ` +
+  return `<li><p>${link(url)}</p><p>${escape(list.about)}. ${(list.places ?? list.features).length.toLocaleString('en')} ${list.features ? (name === 'regions' ? 'regions' : 'outlines') : 'places'}. ` +
     `${escape(list.licence)}; credit “${escape(list.attribution)}”.</p></li>`;
 });
 const water: { mask?: string; grid?: string } | undefined = style.metadata?.['salishsea:water'];
