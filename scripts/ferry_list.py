@@ -2,18 +2,19 @@
 # requires-python = ">=3.12"
 # dependencies = ["shapely>=2", "pyproj>=3.6"]
 # ///
-"""Writes the Salish Sea's ferry routes as a list, for reading reports that place whales by a
+"""Writes the Salish Sea's regular ferry routes as a list, for reading reports that place whales by a
 ferry lane ("in the Mukilteo/Clinton ferry lanes"): where each route runs, and the landings at
 its ends (decisions/018, amended 2026-12-03).
 
   ferry_list.py ferry_routes.geojsons places-osm.json places-ferries.json
 
-The routes are the map's (scripts/ferries.py, decisions/005), every named route as
-OpenStreetMap maps it, not the one line per channel drawn at low zooms. They reach the map
+The routes are the map's (scripts/ferries.py, decisions/005), each route of a regular public
+service (NETWORKS, REGULAR) as OpenStreetMap maps it, not the one line per channel drawn at
+low zooms. They reach the map
 as pieces cut at tile edges, which meet within a metre or so; this joins them back up. Each
-route is clipped to the area a search looks in. Its terminals are the two landings in the
-OpenStreetMap list within ROUTE_REACH of it that lie furthest apart, named as that list names
-them, or null where fewer are in reach; its ends are its points nearest them (ends()). Two routes of
+route is clipped to the area a search looks in. Its terminals are landings in the
+OpenStreetMap list within ROUTE_REACH of it, those the route's name names first, named as that
+list names them, or null where fewer are in reach; its ends are its points nearest them (ends()). Two routes of
 one name whose ends lie together are one route, as where two operators each map one crossing.
 
 The routes are OpenStreetMap's, so the list is under the ODbL, kept apart from the outlines
@@ -23,6 +24,8 @@ The routes are OpenStreetMap's, so the list is under the ODbL, kept apart from t
 import argparse
 import itertools
 import json
+import re
+import sys
 
 import numpy as np
 from pyproj import Transformer
@@ -39,8 +42,24 @@ ROUTE_REACH = 1000
 JOIN = 0.00002
 # Two routes of one name whose ends are each this close, in metres, are one route.
 SAME_ROUTE = 300
+# Words that say nothing about which landing a route's name means.
+GENERIC_WORDS = {"ferry", "terminal", "island", "islands", "harbour", "harbor", "bay", "point", "dock", "landing",
+                 "crossing", "the", "and"}
+# Only regular public services are listed (Peter, 2026-12-03): the routes of these networks, and
+# the routes named in REGULAR, which OpenStreetMap doesn't tag with a network, each with its
+# operator. Water taxis, harbour ferries, private island ferries and tours are left out.
+NETWORKS = {"Washington State Ferries", "BC Ferries"}
+REGULAR = {
+    "Lummi Island Ferry Crossing": "Whatcom County",
+    "Victoria Clipper - Seattle ↔ Victoria": "Victoria Clipper",
+    "Brentwood Bay ↔ Mill Bay": "BC Ferries",
+    "Crofton ↔ Vesuvius Bay": "BC Ferries",
+    "Mayne Island (Village Bay) ↔ Salt Spring Island (Long Harbour)": "BC Ferries",
+    "Pender Island (Otter Bay) ↔ Salt Spring Island (Long Harbour)": "BC Ferries",
+}
 HEADER = {
-    "about": "The Salish Sea's ferry routes, as OpenStreetMap maps them and the basemap draws them: each route's line, "
+    "about": "The Salish Sea's regular ferry routes (Washington State Ferries, BC Ferries, the Lummi Island ferry "
+             "and the Victoria Clipper), as OpenStreetMap maps them and the basemap draws them: each route's line, "
              "its name and network, its two ends, and the landings at them, named as the OpenStreetMap list "
              "(places-osm.json) names them, or null where no landing is listed within 1 km; for reading where a "
              "report placing whales by a ferry lane means",
@@ -69,24 +88,40 @@ def joined(geom) -> list[LineString]:
     return sorted(lines, key=lambda ln: -ln.length)
 
 
-def ends(lines: list[LineString], landings: list[tuple[str, Point]]) -> list[tuple[tuple, str | None]]:
+def words(name: str) -> set[str]:
+    return set(re.findall(r"[a-z]+", name.casefold())) - GENERIC_WORDS
+
+
+def ends(name: str, lines: list[LineString], landings: list[tuple[str, Point]]) -> list[tuple[tuple, str | None]]:
     """A route's two ends, each with its landing or None, west first so that a route reads the
-    same whichever way it was mapped. Its landings are the two within ROUTE_REACH of its line
-    furthest apart, so that a stop along the way isn't taken for an end, and each end is the
-    route's point nearest its landing. Not the ends of its lines: many routes are mapped out and
-    back, as a loop that starts and ends at one landing. Where fewer than two landings are in
-    reach, an end without one is the route's point furthest from the other end."""
+    same whichever way it was mapped, and each end the route's point nearest its landing. Not
+    the ends of its lines: many routes are mapped out and back, as a loop that starts and ends
+    at one landing.
+
+    Its landings are among those within ROUTE_REACH of its line. Distance alone can't tell an end
+    from a stop the route passes: Swartz Bay's landing is 900 m from its routes, and Friday
+    Harbor–Shaw Island passes 540 m from Orcas's. So the landings the route's name names (a word
+    of the landing's name, other than GENERIC_WORDS, is in the route's) are taken first, the two
+    furthest apart, and then, for an end still missing, the landing in reach furthest from the
+    other. Where none is in reach, an end is the route's point furthest from the other end."""
     route = in_metres(MultiLineString(lines))
     near = [(n, p) for n, p in landings if route.distance(p) <= ROUTE_REACH]
+    named = [(n, p) for n, p in near if words(n) & words(name)]
     hull = route.convex_hull
     corners = [Point(c) for c in (hull.exterior.coords if hull.geom_type == "Polygon" else hull.coords)]
-    if len(near) >= 2:
-        pair = max(itertools.combinations(near, 2), key=lambda e: e[0][1].distance(e[1][1]))
+    if len(named) >= 2 or (not named and len(near) >= 2):
+        pair = max(itertools.combinations(named if len(named) >= 2 else near, 2),
+                   key=lambda e: e[0][1].distance(e[1][1]))
         found = [(nearest_points(route, p)[0], n) for n, p in pair]
     elif near:
-        n, p = near[0]
-        a = nearest_points(route, p)[0]
-        found = [(a, n), (max(corners, key=a.distance), None)]
+        n, p = (named or near)[0]
+        others = [(m, q) for m, q in near if m != n]
+        if others:
+            m, q = max(others, key=lambda e: e[1].distance(p))
+            found = [(nearest_points(route, p)[0], n), (nearest_points(route, q)[0], m)]
+        else:
+            a = nearest_points(route, p)[0]
+            found = [(a, n), (max(corners, key=a.distance), None)]
     else:
         a, b = max(itertools.combinations(corners, 2), key=lambda e: e[0].distance(e[1]))
         found = [(a, None), (b, None)]
@@ -119,29 +154,34 @@ def main() -> None:
 
     area = box(*SEARCH_AREA)
     routes: list[dict] = []
+    seen = []
     with open(args.routes, encoding="utf-8") as f:
         for line in f:
             feature = json.loads(line)
             name = feature["properties"].get("name")
             geom = shape(feature["geometry"]).intersection(area)
-            if not name or geom.is_empty:
+            network = feature["properties"].get("network") or REGULAR.get(name, "")
+            if not name or geom.is_empty or not (network in NETWORKS or name in REGULAR):
                 continue
+            seen.append(name)
             lines = joined(geom)
             if not lines:
                 continue
-            (a, ta), (b, tb) = ends(lines, landings)
-            network = feature["properties"].get("network") or ""
+            (a, ta), (b, tb) = ends(name, lines, landings)
             same = next((r for r in routes if r["name"] == name and together(r["ends"], (a, b))), None)
             if same:
                 # One route mapped twice: its ends and terminals are worked out again from both lines.
                 same["lines"] = joined(unary_union(same["lines"] + lines))
-                (a, ta), (b, tb) = ends(same["lines"], landings)
+                (a, ta), (b, tb) = ends(name, same["lines"], landings)
                 same.update(ends=(a, b), terminals=[ta, tb])
                 if network and network not in same["networks"]:
                     same["networks"].append(network)
                 continue
             routes.append({"name": name, "networks": [network] if network else [], "ends": (a, b), "terminals": [ta, tb],
                            "lines": lines})
+
+    if missing := sorted(n for n in REGULAR if n not in seen):
+        sys.exit(f"ferry_list.py: no route named {', '.join(missing)}; OpenStreetMap may have renamed it, so update REGULAR")
 
     features = []
     for r in sorted(routes, key=lambda r: (r["name"].casefold(), r["ends"])):
