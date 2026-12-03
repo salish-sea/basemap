@@ -92,9 +92,10 @@ IMAGE_ARCHIVES := $(OUT)/protomaps.pmtiles $(OUT)/osm.pmtiles $(OUT)/depth.pmtil
 ARCHIVE_FILES := $(IMAGE_ARCHIVES) $(OUT)/landmarks.pmtiles $(OUT)/routes.pmtiles $(OUT)/regions.pmtiles
 archives: assets fonts build/sprites/landmarks.png $(ARCHIVE_FILES)
 images: $(OUT)/images/done
-# The names the map labels, as lists a site can search, and the parks on the shore (decisions/018).
+# The names the map labels, as lists a site can search, the parks on the shore, and the ferry
+# routes (decisions/018).
 places: $(OUT)/places-gazetteers.json $(OUT)/places-osm.json $(OUT)/places-parks.json $(OUT)/places-regions.json \
-  $(OUT)/places-outlines.json
+  $(OUT)/places-outlines.json $(OUT)/places-ferries.json
 # The sea as a grid, for measuring distance by water (decisions/028).
 water: $(OUT)/water-mask.png $(OUT)/water-mask.json
 
@@ -520,6 +521,11 @@ $(OUT)/places-osm.json: $(OSM_FILES) $(OUT)/ferry_routes.geojsons $(OUT)/places-
 	mkdir -p $(OUT)
 	uv run -q scripts/places.py osm $@ $(OSM_FILES) --bbox=$(BBOX) --routes=$(OUT)/ferry_routes.geojsons \
 	  --gazetteers=$(OUT)/places-gazetteers.json --added=places-added.json
+
+# The ferry routes, as a list for reading reports that place whales by a ferry lane, each with
+# the landings at its ends from the OpenStreetMap list (decisions/018, amended 2026-12-03).
+$(OUT)/places-ferries.json: $(OUT)/ferry_routes.geojsons $(OUT)/places-osm.json scripts/ferry_list.py
+	uv run -q scripts/ferry_list.py $(OUT)/ferry_routes.geojsons $(OUT)/places-osm.json $@
 
 # The parks on the shore, as a third list, which a search doesn't load (decisions/018).
 $(OUT)/places-parks.json: $(OUT)/parks.geojsons scripts/places.py
