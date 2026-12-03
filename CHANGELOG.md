@@ -4,7 +4,7 @@ What changed in each version of the basemap, for someone using it, newest first.
 
 ## Unreleased
 
-- A new list, `places-ferries.json`, holds the Salish Sea's regular ferry routes (Washington State Ferries, BC Ferries, the Lummi Island ferry and the Victoria Clipper) as OpenStreetMap maps them and the map draws them, each with its name, its network, and the landings at its two ends, named as the OpenStreetMap list names them. It is for reading reports that place whales by a ferry lane, and is under the ODbL ([decision 018](decisions/018-the-names-the-map-labels-are-published-as-lists.md)).
+- A new list, `places-ferries.json`, holds the Salish Sea's regular ferry routes (Washington State Ferries, BC Ferries, the Lummi Island ferry, Black Ball's Coho and the Victoria Clipper) as OpenStreetMap maps them and the map draws them, each with its name, its network, and the landings at its two ends, named as the OpenStreetMap list names them. It is for reading reports that place whales by a ferry lane, and is under the ODbL ([decision 018](decisions/018-the-names-the-map-labels-are-published-as-lists.md)).
 
 ## 2026.12.1 — 2026-12-03
 

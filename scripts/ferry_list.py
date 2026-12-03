@@ -52,14 +52,15 @@ NETWORKS = {"Washington State Ferries", "BC Ferries"}
 REGULAR = {
     "Lummi Island Ferry Crossing": "Whatcom County",
     "Victoria Clipper - Seattle ↔ Victoria": "Victoria Clipper",
+    "Port Angeles ↔ Victoria": "Black Ball Ferry Line",
     "Brentwood Bay ↔ Mill Bay": "BC Ferries",
     "Crofton ↔ Vesuvius Bay": "BC Ferries",
     "Mayne Island (Village Bay) ↔ Salt Spring Island (Long Harbour)": "BC Ferries",
     "Pender Island (Otter Bay) ↔ Salt Spring Island (Long Harbour)": "BC Ferries",
 }
 HEADER = {
-    "about": "The Salish Sea's regular ferry routes (Washington State Ferries, BC Ferries, the Lummi Island ferry "
-             "and the Victoria Clipper), as OpenStreetMap maps them and the basemap draws them: each route's line, "
+    "about": "The Salish Sea's regular ferry routes (Washington State Ferries, BC Ferries, the Lummi Island ferry, "
+             "Black Ball's Coho and the Victoria Clipper), as OpenStreetMap maps them and the basemap draws them: each route's line, "
              "its name and network, its two ends, and the landings at them, named as the OpenStreetMap list "
              "(places-osm.json) names them, or null where no landing is listed within 1 km; for reading where a "
              "report placing whales by a ferry lane means",
