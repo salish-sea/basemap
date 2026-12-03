@@ -4,6 +4,10 @@ What changed in each version of the basemap, for someone using it, newest first.
 
 ## Unreleased
 
+## 2026.12.1 — 2026-12-03
+
+[Index page](https://tiles.salishsea.io/2026.12.1/index.html) · [Changes](https://github.com/salish-sea/basemap/compare/2026.11.5...2026.12.1)
+
 - The gazetteers' list holds 13 more places that sighting reports name and the lists' rules left out, kept by hand in `places-added.json`: the waters Deception Pass, Boston Harbor and Cultus Bay; Baby Island; Double Bluff, Fox Spit and Deception Pass campground; the communities Vaughn, Seabeck, Titlow, Hidden Beach and Summerland; and Magnolia, as a `neighbourhood`. Alki Point is also called Alki, Harstine Island Harstene, Titlow Titlow Beach and Magnolia Magnolia Bluff. Two kinds are new to the lists: `community` and `neighbourhood` ([decision 018](decisions/018-the-names-the-map-labels-are-published-as-lists.md)).
 - `places-outlines.json` also holds the waterfronts of towns that reports name, as kind `waterfront`: the stretch of shore a report means by the name, such as Edmonds's downtown waterfront and ferry landing rather than the city's limits. The first are Kingston, Edmonds, Mukilteo, Clinton, Langley, Tacoma, Everett, Seattle and Magnolia. Each is a band about 100 m wide across the shore, traced along the charts' shore between two ends kept by hand in `waterfronts.json`, with the town's point in GNIS ([decision 031](decisions/031-towns-waterfronts-are-traced-between-ends-kept-by-hand.md)).
 
