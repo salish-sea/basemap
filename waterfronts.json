@@ -1,57 +1,66 @@
 {
-  "_": "Hand-kept waterfronts (decisions/031): the stretch of shore a report means by a town's or neighbourhood's name, each with who asked and why. 'ends' are two points on the shore, [lon, lat], which the build moves to the nearest shore of the land they share (refusing one more than 250 m off) and traces the shorter way between. 'at' and 'id' are the town's point in GNIS. 'between' says in words where the ends are.",
+  "_": "Hand-kept waterfronts (decisions/031): the stretch of shore a report means by a town's or neighbourhood's name, each with who asked and why. 'ends' are two points on the shore, [lon, lat], which the build moves to the nearest shore of the land they share (refusing one more than 50 m off) and traces the shorter way between. 'at' and 'id' are the town's point in GNIS. 'between' says in words where the ends are, and 'km' is the length of the shore traced between them when it was reviewed: a build whose trace differs from it by more than a tenth stops.",
   "waterfronts": [
     {
       "name": "Kingston", "at": [-122.49819, 47.79871], "id": "GNIS 1512350",
       "ends": [[-122.48291, 47.81571], [-122.47215, 47.76592]],
+      "km": 9.4,
       "between": "Apple Cove Point and President Point",
       "why": "Peter, 2026-12-02: not past Apple Cove Point or President Point, nor into Port Gamble or Port Madison at Indianola"
     },
     {
       "name": "Edmonds", "at": [-122.37736, 47.81065], "id": "GNIS 1512180",
       "ends": [[-122.39486, 47.80315], [-122.37708, 47.81818]],
+      "km": 3.8,
       "between": "Edwards Point and just north of Brackett's Landing",
       "why": "Peter, 2026-12-02: its downtown waterfront and ferry landing, not the city running north and south. Edwards Point is the oil docks that reports name, just south of the marina; north of Brackett's Landing, the railway runs along the bluff to Meadowdale"
     },
     {
       "name": "Mukilteo", "at": [-122.30458, 47.94454], "id": "GNIS 1512491",
       "ends": [[-122.30926, 47.94152], [-122.28094, 47.9553]],
+      "km": 3.3,
       "between": "the south end of Lighthouse Park and Edgewater Beach",
       "why": "Peter, 2026-12-02: must not take Clinton's water. Old Town's shore, past Elliot Point and the ferry landing to Edgewater Beach, which reports call Mukilteo's; south-west of Lighthouse Park the railway runs along the bluff toward Picnic Point"
     },
     {
       "name": "Clinton", "at": [-122.3557, 47.97843], "id": "GNIS 1512098",
       "ends": [[-122.34865, 47.96075], [-122.35327, 47.98425]],
+      "km": 3.2,
       "between": "the south end of Columbia Beach and Randall Point",
       "why": "Proposed 2026-12-02, accepted by Peter: the ferry landing and the shore below the village, facing Mukilteo across Possession Sound"
     },
     {
       "name": "Langley", "at": [-122.40626, 48.04009], "id": "GNIS 1512376",
       "ends": [[-122.3977, 48.03671], [-122.42076, 48.04401]],
+      "km": 2.2,
       "between": "the marina and the bluff north-west of Seawall Park",
       "why": "Proposed 2026-12-02, accepted by Peter: the town's own shore, where reports put the animals ('outside the Langley marina', 'off the seawall', 'off N Langley'); Sandy Point, to the east, has a name of its own"
     },
     {
       "name": "Tacoma", "at": [-122.44429, 47.25288], "id": "GNIS 1512713",
       "ends": [[-122.5427, 47.26644], [-122.44335, 47.26678]],
+      "km": 20.9,
       "between": "the Narrows Bridge and the mouth of the Thea Foss Waterway",
       "why": "Proposed 2026-12-02, accepted by Peter: reports put Tacoma's animals by the Narrows ('south of the bridge, closer to Tacoma'), off Point Defiance and in Dalco Passage, and along Ruston Way into Commencement Bay; the port's tideflats and Browns Point, across the bay, are left out"
     },
     {
       "name": "Everett", "at": [-122.20208, 47.97898], "id": "GNIS 1512198",
       "ends": [[-122.23919, 47.9649], [-122.22174, 48.005]],
+      "km": 14.0,
       "between": "Howarth Park and the north end of the Port of Everett's marina",
       "why": "Proposed 2026-12-02, accepted by Peter: the city's shore on Port Gardner, from Howarth Park past the naval station to the Port's marina, as reports name them; not south toward Mukilteo, where the city's limits reach the shore, nor up the Snohomish River"
     },
     {
       "name": "Seattle", "at": [-122.33207, 47.60621], "id": "GNIS 1512650",
       "ends": [[-122.37998, 47.62641], [-122.34284, 47.59171]],
+      "km": 10.9,
       "between": "Pier 89 at Smith Cove and Terminal 46",
       "why": "Proposed 2026-12-02, accepted by Peter: the downtown waterfront on Elliott Bay, past the ferry terminal to Terminal 46 by the East Waterway; Magnolia, West Seattle and the north end's beaches have names of their own"
     },
     {
       "name": "Magnolia", "at": [-122.40124, 47.65232], "id": "GNIS 1512420",
       "ends": [[-122.39187, 47.63001], [-122.43597, 47.66185]],
+      "km": 5.3,
       "between": "Elliott Bay Marina and West Point",
       "why": "Proposed 2026-12-02, accepted by Peter: named in reports (basemap#62); Magnolia Bluff's shore, round the bluff to West Point in Discovery Park. North of West Point is Shilshole, Ballard's. GNIS names the place Magnolia Bluff"
     }
