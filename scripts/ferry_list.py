@@ -14,8 +14,9 @@ low zooms. They reach the map
 as pieces cut at tile edges, which meet within a metre or so; this joins them back up. Each
 route is clipped to the area a search looks in. Its terminals are landings in the
 OpenStreetMap list within ROUTE_REACH of it, those the route's name names first, named as that
-list names them, or null where fewer are in reach; its ends are its points nearest them (ends()). Two routes of
-one name whose ends lie together are one route, as where two operators each map one crossing.
+list names them, or null where fewer are in reach; its ends are its points nearest them (ends()).
+Records of one name within SAME_ROUTE of each other are one route, as where a crossing is
+mapped twice or in parts.
 
 The routes are OpenStreetMap's, so the list is under the ODbL, kept apart from the outlines
 (places-outlines.json), which hold only government data.
@@ -40,7 +41,7 @@ SEARCH_AREA = (-126.0, 47.0, -122.0, 50.5)
 ROUTE_REACH = 1000
 # Pieces of a route whose ends are this close, in degrees (about 2 m), are joined.
 JOIN = 0.00002
-# Two routes of one name whose ends are each this close, in metres, are one route.
+# Records of one name this close, in metres, are one route.
 SAME_ROUTE = 300
 # Words that say nothing about which landing a route's name means.
 GENERIC_WORDS = {"ferry", "terminal", "island", "islands", "harbour", "harbor", "bay", "point", "dock", "landing",
@@ -135,14 +136,6 @@ def ends(name: str, lines: list[LineString], landings: list[tuple[str, Point]]) 
     return sorted(found, key=lambda e: e[0])
 
 
-def together(these: tuple, those: tuple) -> bool:
-    """Whether two routes' ends lie together, either way round: a crossing that runs north and
-    south can have either end the further west, depending on how each was mapped."""
-    near = lambda p, q: metres(*p).distance(metres(*q)) <= SAME_ROUTE
-    (a, b), (c, d) = these, those
-    return (near(a, c) and near(b, d)) or (near(a, d) and near(b, c))
-
-
 def rounded(c) -> list:
     return [round(c[0], 5), round(c[1], 5)]
 
@@ -159,8 +152,10 @@ def main() -> None:
     landings = [(p[i["name"]], metres(p[i["lon"]], p[i["lat"]])) for p in osm["places"] if p[i["kind"]] == "ferry_terminal"]
 
     area = box(*SEARCH_AREA)
-    routes: list[dict] = []
-    seen = []
+    # Each kept record, by name. A route can come as several records: mapped twice, as
+    # Port Townsend-Coupeville is, or in parts. Records of one name that come within SAME_ROUTE
+    # of each other are one route, gathered before its ends are worked out.
+    records: dict[str, list[tuple[object, str]]] = {}
     with open(args.routes, encoding="utf-8") as f:
         for line in f:
             feature = json.loads(line)
@@ -169,22 +164,23 @@ def main() -> None:
             network = feature["properties"].get("network") or REGULAR.get(name, "")
             if not name or geom.is_empty or not (network in NETWORKS or name in REGULAR):
                 continue
-            seen.append(name)
-            lines = joined(geom)
+            records.setdefault(name, []).append((geom, network))
+    seen = list(records)
+
+    routes: list[dict] = []
+    for name, parts in records.items():
+        groups: list[list[tuple[object, str]]] = []
+        for part in parts:
+            close = [g for g in groups if any(in_metres(part[0]).distance(in_metres(q)) <= SAME_ROUTE for q, _ in g)]
+            merged = [part] + [p for g in close for p in g]
+            groups = [g for g in groups if g not in close] + [merged]
+        for group in groups:
+            lines = joined(unary_union([g for g, _ in group]))
             if not lines:
                 continue
             (a, ta), (b, tb) = ends(name, lines, landings)
-            same = next((r for r in routes if r["name"] == name and together(r["ends"], (a, b))), None)
-            if same:
-                # One route mapped twice: its ends and terminals are worked out again from both lines.
-                same["lines"] = joined(unary_union(same["lines"] + lines))
-                (a, ta), (b, tb) = ends(name, same["lines"], landings)
-                same.update(ends=(a, b), terminals=[ta, tb])
-                if network and network not in same["networks"]:
-                    same["networks"].append(network)
-                continue
-            routes.append({"name": name, "networks": [network] if network else [], "ends": (a, b), "terminals": [ta, tb],
-                           "lines": lines})
+            networks = sorted({n for _, n in group if n})
+            routes.append({"name": name, "networks": networks, "ends": (a, b), "terminals": [ta, tb], "lines": lines})
 
     if missing := sorted(n for n in [*REGULAR, *OTHER_NAMES] if n not in seen):
         sys.exit(f"ferry_list.py: no route named {', '.join(missing)}; OpenStreetMap may have renamed it, so update "
