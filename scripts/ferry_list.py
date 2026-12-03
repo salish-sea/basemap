@@ -49,6 +49,11 @@ GENERIC_WORDS = {"ferry", "terminal", "island", "islands", "harbour", "harbor", 
 # the routes named in REGULAR, which OpenStreetMap doesn't tag with a network, each with its
 # operator. Water taxis, harbour ferries, private island ferries and tours are left out.
 NETWORKS = {"Washington State Ferries", "BC Ferries"}
+# Other names people call a route by, which a reader of reports should know (Peter, 2026-12-03):
+# the Port Angeles–Victoria ferry is "the Coho", after its ship, or "Black Ball", after its line.
+OTHER_NAMES = {
+    "Port Angeles ↔ Victoria": ["Coho", "Black Ball"],
+}
 REGULAR = {
     "Lummi Island Ferry Crossing": "Whatcom County",
     "Victoria Clipper - Seattle ↔ Victoria": "Victoria Clipper",
@@ -61,7 +66,7 @@ REGULAR = {
 HEADER = {
     "about": "The Salish Sea's regular ferry routes (Washington State Ferries, BC Ferries, the Lummi Island ferry, "
              "Black Ball's Coho and the Victoria Clipper), as OpenStreetMap maps them and the basemap draws them: each route's line, "
-             "its name and network, its two ends, and the landings at them, named as the OpenStreetMap list "
+             "its name, any other names people call it by, its network, its two ends, and the landings at them, named as the OpenStreetMap list "
              "(places-osm.json) names them, or null where no landing is listed within 1 km; for reading where a "
              "report placing whales by a ferry lane means",
     "sources": ["OpenStreetMap"],
@@ -181,8 +186,9 @@ def main() -> None:
             routes.append({"name": name, "networks": [network] if network else [], "ends": (a, b), "terminals": [ta, tb],
                            "lines": lines})
 
-    if missing := sorted(n for n in REGULAR if n not in seen):
-        sys.exit(f"ferry_list.py: no route named {', '.join(missing)}; OpenStreetMap may have renamed it, so update REGULAR")
+    if missing := sorted(n for n in [*REGULAR, *OTHER_NAMES] if n not in seen):
+        sys.exit(f"ferry_list.py: no route named {', '.join(missing)}; OpenStreetMap may have renamed it, so update "
+                 "REGULAR or OTHER_NAMES")
 
     features = []
     for r in sorted(routes, key=lambda r: (r["name"].casefold(), r["ends"])):
@@ -195,6 +201,7 @@ def main() -> None:
             "properties": {
                 "name": r["name"],
                 "network": "; ".join(sorted(r["networks"])) or None,
+                "other_names": OTHER_NAMES.get(r["name"], []),
                 "ends": [rounded(e) for e in r["ends"]],
                 "terminals": r["terminals"],
             },
