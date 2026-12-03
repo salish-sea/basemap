@@ -2,9 +2,9 @@
 # requires-python = ">=3.12"
 # dependencies = ["osmium>=4", "shapely>=2"]
 # ///
-"""Where parks' names go, and nature reserves' outlines on the land, from OpenStreetMap (decisions/026).
+"""Where parks' names go, and parks' outlines on the land, from OpenStreetMap (decisions/026).
 
-  parks.py points.geojsons sea.geojsons labels.geojsons reserves.geojsons extract.osm.pbf ... --bbox=W,S,E,N
+  parks.py points.geojsons sea.geojsons labels.geojsons park_land.geojsons extract.osm.pbf ... --bbox=W,S,E,N
 
 points.geojsons holds Protomaps' points of interest of the kinds park, national_park and
 nature_reserve, with their names, kinds and first zooms. Protomaps puts each at any point
@@ -20,9 +20,11 @@ the sea in sea.geojsons, the other names OpenStreetMap records for the park, and
 OpenStreetMap's outlines it is, so that the place lists can offer the parks people watch
 the water from (decisions/018). The archive's tiles leave these out.
 
-It also writes the outlines of the nature reserves among them that are named as parks,
-such as Deception Pass State Park, less the sea in sea.geojsons, so that they can be
-tinted as parks are without tinting the water they reach over.
+It also writes the outline of each park, national park, and nature reserve named as a park,
+such as Deception Pass State Park, less the sea in sea.geojsons, so that the map tints the
+park's land and not the water its boundary takes in, as Flores Island Provincial Park's takes
+in Cow Bay. A park Protomaps doesn't name has no point to find its outline from, and isn't
+tinted.
 """
 
 import argparse
@@ -36,6 +38,8 @@ from shapely.geometry import Point, mapping, shape
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
+# The first zoom a park's tint is drawn at (style/style.ts, PARK fades in from 8).
+PARK_LAND_FROM = 8
 PARK_TAGS = {"leisure": ("park", "nature_reserve"), "boundary": ("national_park", "protected_area"), "landuse": ("park",)}
 # A park's headquarters, by its name or its tags. One whose name includes the park's comes
 # first, as "Deception Pass State Park Headquarters" does; then a ranger station or office;
@@ -155,7 +159,7 @@ def main() -> None:
     parser.add_argument("points")
     parser.add_argument("sea")
     parser.add_argument("labels")
-    parser.add_argument("reserves")
+    parser.add_argument("park_land")
     parser.add_argument("extracts", nargs="+")
     parser.add_argument("--bbox", required=True, help="west,south,east,north")
     args = parser.parse_args()
@@ -198,7 +202,7 @@ def main() -> None:
 
     placed = {"headquarters": 0, "protomaps": 0}
     on_shore = 0
-    reserves: dict[frozenset, tuple[str, object]] = {}
+    park_land: dict[frozenset, tuple[str, object]] = {}
     with open(args.labels, "w", encoding="utf-8") as out:
         for p in points:
             containing = [(oid, o) for oid, o, _ in collect.outlines.get(p["name"], []) if o.buffer(NEAR).contains(p["at"])]
@@ -226,8 +230,10 @@ def main() -> None:
                           if (rank := office_rank(tags, p["name"])) is not None]
                 if ranked and not on_land.is_empty and across(on_land) >= WIDE_PARK:
                     at, how = min(ranked, key=lambda r: r[0])[1], "headquarters"
-                if p["kind"] == "nature_reserve" and PARK_NAME.search(p["name"]) and not on_land.is_empty:
-                    reserves[frozenset(oid for oid, _, _ in pieces)] = (p["name"], on_land)
+                # Every park is tinted, but of the nature reserves only those named as parks:
+                # wildlife areas and state forests are left flat (decisions/003).
+                if (p["kind"] != "nature_reserve" or PARK_NAME.search(p["name"])) and not on_land.is_empty:
+                    park_land[frozenset(oid for oid, _, _ in pieces)] = (p["name"], on_land)
             shore = not measured.is_empty and from_sea(measured) <= SHORE
             placed[how] += 1
             on_shore += shore
@@ -238,11 +244,13 @@ def main() -> None:
                 "geometry": {"type": "Point", "coordinates": [round(at.x, 6), round(at.y, 6)]},
                 "tippecanoe": {"minzoom": min(p["min_zoom"], 14)},
             }, ensure_ascii=False) + "\n")
-    with open(args.reserves, "w", encoding="utf-8") as out:
-        for name, outline in reserves.values():
-            out.write(json.dumps({"type": "Feature", "properties": {"name": name}, "geometry": mapping(outline)}, ensure_ascii=False) + "\n")
+    with open(args.park_land, "w", encoding="utf-8") as out:
+        for name, outline in park_land.values():
+            # The tint fades in from zoom 8 (style/style.ts), so no tile before it needs the outline.
+            out.write(json.dumps({"type": "Feature", "properties": {"name": name}, "geometry": mapping(outline),
+                                  "tippecanoe": {"minzoom": PARK_LAND_FROM}}, ensure_ascii=False) + "\n")
     print(f"{args.labels}: {len(points)} parks' names, {placed['headquarters']} moved to a headquarters, {placed['protomaps']} where Protomaps put them, {on_shore} on the shore")
-    print(f"{args.reserves}: {len(reserves)} outlines on the land of nature reserves named as parks")
+    print(f"{args.park_land}: {len(park_land)} outlines of parks' land")
 
 
 if __name__ == "__main__":

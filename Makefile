@@ -233,11 +233,11 @@ $(OUT)/ferry_channels.geojsons: $(OUT)/ferries.geojsons scripts/ferries.py Makef
 $(OUT)/ferry_routes.geojsons: $(OUT)/ferry_channels.geojsons
 	@test -f $@ || { rm -f $<; $(MAKE) $<; }
 
-$(OUT)/osm.pmtiles: $(OUT)/ferry_channels.geojsons $(OUT)/ferry_routes.geojsons $(OUT)/reserves.geojsons Makefile
+$(OUT)/osm.pmtiles: $(OUT)/ferry_channels.geojsons $(OUT)/ferry_routes.geojsons $(OUT)/park_land.geojsons Makefile
 	tippecanoe -q --force -o $@ -Z6 -z14 --no-feature-limit --no-tile-size-limit \
 	  --attribution="© OpenStreetMap contributors" \
 	  -L ferries:$(OUT)/ferry_channels.geojsons -L ferry_routes:$(OUT)/ferry_routes.geojsons \
-	  -L reserves:$(OUT)/reserves.geojsons
+	  -L park_land:$(OUT)/park_land.geojsons
 
 # One 30 m grid (1 arc-second). Each source is warped to the same lattice, then
 # scripts/mosaic.py lays them over one another, least preferred first, each blended in
@@ -544,18 +544,18 @@ $(OUT)/park_points.geojsons: $(OUT)/protomaps.pmtiles
 	ogr2ogr -f GeoJSONSeq $@ $< pois -oo ZOOM_LEVEL=15 -t_srs EPSG:4326 \
 	  -where "kind IN ('park','national_park','nature_reserve')" -select name,kind,min_zoom
 
-# The sea as at zoom 13, sharper than sea.geojsons, for trimming nature reserves to the land.
+# The sea as at zoom 13, sharper than sea.geojsons, for trimming parks to the land.
 $(OUT)/sea_z13.geojsons: $(OUT)/protomaps.pmtiles
 	rm -f $@
 	ogr2ogr -f GeoJSONSeq $@ $< water -oo ZOOM_LEVEL=13 -t_srs EPSG:4326 \
 	  -where "kind IN ('ocean','bay','strait','sound','fjord')" -select kind
 
-# Where each park's name goes, and the nature reserves' outlines on the land (decisions/026).
+# Where each park's name goes, and each park's outline on the land (decisions/026).
 # The script writes both files, as scripts/ferries.py does.
 $(OUT)/parks.geojsons: $(OUT)/park_points.geojsons $(OUT)/sea_z13.geojsons $(OSM_FILES) scripts/parks.py $(REGION_SETTINGS)
-	uv run -q scripts/parks.py $(OUT)/park_points.geojsons $(OUT)/sea_z13.geojsons $@ $(OUT)/reserves.geojsons \
+	uv run -q scripts/parks.py $(OUT)/park_points.geojsons $(OUT)/sea_z13.geojsons $@ $(OUT)/park_land.geojsons \
 	  $(OSM_FILES) --bbox=$(BBOX)
-$(OUT)/reserves.geojsons: $(OUT)/parks.geojsons
+$(OUT)/park_land.geojsons: $(OUT)/parks.geojsons
 	@test -f $@ || { rm -f $<; $(MAKE) $<; }
 
 # Peninsulas, named from OpenStreetMap from a zoom set by their size (decisions/023).

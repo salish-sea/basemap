@@ -36,7 +36,7 @@ const grid = water?.grid ? JSON.parse(readFileSync(`${src}/water-mask.json`, 'ut
 /** What each archive holds, by the name of the style's source. One added later is shown by its name alone. */
 const ARCHIVES: Record<string, string> = {
   protomaps: "Protomaps' map of OpenStreetMap: land, roads, places and the water's outlines",
-  osm: 'Our own layers from OpenStreetMap: ferry routes and nature reserves',
+  osm: 'Our own layers from OpenStreetMap: ferry routes and parks\' land',
   depth: 'Depth: the bands, the depth contours and the ground that dries at low tide',
   elevation: 'Heights of the land and the seafloor, which the browser shades as the relief',
   marine: 'Names of bodies of water and points, and the Canada–US boundary at sea',
