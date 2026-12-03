@@ -6,10 +6,12 @@
 
 Two lists, kept apart because their licences differ:
 
-  places.py gazetteers names.geojsons places-gazetteers.json
+  places.py gazetteers names.geojsons places-gazetteers.json --added=places-added.json
       the water bodies and points that scripts/names.py chose from GNIS and CGNDB
-      (decisions/006), at the positions and zooms the map labels them;
-  places.py osm places-osm.json extract.osm.pbf ... --bbox=W,S,E,N --gazetteers=places-gazetteers.json
+      (decisions/006), at the positions and zooms the map labels them, and the places kept
+      by hand in places-added.json, which reports name and the rules below leave out;
+  places.py osm places-osm.json extract.osm.pbf ... --bbox=W,S,E,N --gazetteers=places-gazetteers.json \
+          --added=places-added.json
       the islands, towns and ferry terminals that OpenStreetMap names, which reach the
       map through Protomaps' tiles; and which island each of the gazetteers' places is
       on or beside, found from OpenStreetMap's outlines of the islands, so it is kept in
@@ -22,7 +24,8 @@ Two lists, kept apart because their licences differ:
 The search's two lists hold only the Salish Sea's larger places: water and points the map labels by zoom
 12, islands that fit at zoom 13, cities, towns and villages, and one ferry terminal for
 each landing the map's ferry routes reach. That is a couple of thousand names a person
-might search for, not the tens of thousands the map labels.
+might search for, not the tens of thousands the map labels. The places kept by hand are added
+whatever their kind or zoom, and their other names are added to places a list already holds.
 
 Each list is one JSON object: what it holds, its licence and the attribution it needs,
 and its places, each a row of the columns it names. A place's position is where to look
@@ -36,14 +39,18 @@ import itertools
 import json
 import math
 import re
+import sys
 
 COLUMNS = ["name", "kind", "lon", "lat", "zoom", "other_names"]
 
 GAZETTEERS = {
-    "about": "Names of the Salish Sea's water and of points on it, as the basemap labels them by zoom 12",
+    "about": "Names of the Salish Sea's water and of points on it, as the basemap labels them by zoom 12, and a few "
+             "more places that sighting reports name, kept by hand: waters labelled later, a small island, points, "
+             "communities and a neighbourhood",
     "sources": [
         "Geographic Names Information System, U.S. Geological Survey (public domain)",
         "Canadian Geographical Names Database, Natural Resources Canada (Open Government Licence – Canada)",
+        "The basemap's own hand-kept list, places-added.json",
     ],
     "licence": "Public domain in the US; Canadian names under the Open Government Licence – Canada",
     "attribution": "Contains information licensed under the Open Government Licence – Canada",
@@ -85,6 +92,8 @@ SEARCH_AREA = (-126.0, 47.0, -122.0, 50.5)
 LAST_WATER_ZOOM = 12
 # The smallest island listed: one that fits the map at this zoom. Hat Island is 13.
 SMALLEST_ISLAND = 13
+# The zoom to look at a place kept by hand from: close enough to see a cove or a spit.
+ADDED_ZOOM = 13
 # Ferry terminals (landings()): how far from a route one may be, in metres; how close
 # two must be to be one landing; the names that are a berth's, not a landing's; and the
 # words that say nothing about which landing a name means.
@@ -140,15 +149,43 @@ def searched(place: list) -> bool:
     return True
 
 
-def write(path: str, header: dict, places: list[list], extra: dict | None = None) -> None:
+def with_added(places: list[list], added: dict, listed: str) -> list[list]:
+    """The list's places with the hand-kept ones (places-added.json): its places, if this is the
+    gazetteers' list, and the other names of places this list holds. Exits on a place the list
+    already holds, or another name for a place it doesn't, so that neither is lost unnoticed."""
+    west, south, east, north = SEARCH_AREA
+    have = {(p[0], p[1]) for p in places}
+    for a in added.get("places", []) if listed == "gazetteers" else []:
+        lon, lat = a["at"]
+        if (a["name"], a["kind"]) in have:
+            sys.exit(f"places-added.json: the list already holds {a['name']} ({a['kind']}); take it out of places-added.json")
+        if not (west <= lon <= east and south <= lat <= north):
+            sys.exit(f"places-added.json: {a['name']} is outside the search's area")
+        places.append([a["name"], a["kind"], rounded(lon), rounded(lat), ADDED_ZOOM, list(a.get("other_names", []))])
+    for o in added.get("other_names", []):
+        if o["list"] != listed:
+            continue
+        rows = [p for p in places if p[0] == o["of"]]
+        if not rows:
+            sys.exit(f"places-added.json: the {listed} list holds no {o['of']} to call {o['name']}")
+        for p in rows:
+            if o["name"] not in p[5]:
+                p[5] = p[5] + [o["name"]]
+    return places
+
+
+def write(path: str, header: dict, places: list[list], extra: dict | None = None,
+          added: dict | None = None, listed: str = "") -> None:
     places = [p for p in places if searched(p)]
+    if added:
+        places = with_added(places, added, listed)
     places.sort(key=lambda p: (p[0].casefold(), p[1], p[3], p[2]))
     with open(path, "w", encoding="utf-8") as f:
         json.dump({**header, "columns": COLUMNS, "places": places, **(extra or {})}, f, ensure_ascii=False, separators=(",", ":"))
         f.write("\n")
 
 
-def gazetteers(names: str, out: str) -> None:
+def gazetteers(names: str, out: str, added: dict | None = None) -> None:
     places = []
     with open(names, encoding="utf-8") as f:
         for line in f:
@@ -156,7 +193,7 @@ def gazetteers(names: str, out: str) -> None:
             p = feature["properties"]
             lon, lat = feature["geometry"]["coordinates"]
             places.append([p["name"], p["kind"], rounded(lon), rounded(lat), p["minzoom"], []])
-    write(out, GAZETTEERS, places)
+    write(out, GAZETTEERS, places, added=added, listed="gazetteers")
 
 
 def fit_zoom(west: float, south: float, east: float, north: float) -> int:
@@ -368,7 +405,8 @@ def parks(path: str, out: str) -> None:
     write(out, PARKS, places)
 
 
-def osm(out: str, extracts: list[str], box: tuple[float, float, float, float], routes: str, gazetteers: str) -> None:
+def osm(out: str, extracts: list[str], box: tuple[float, float, float, float], routes: str, gazetteers: str,
+        added: dict | None = None) -> None:
     import osmium
 
     west, south, east, north = box
@@ -430,7 +468,8 @@ def osm(out: str, extracts: list[str], box: tuple[float, float, float, float], r
                 islands.append((name, p["box"], p["rings"]))
     terminals = [p for p in places if p[1] == "ferry_terminal"]
     places = [p for p in places if p[1] != "ferry_terminal"] + landings(terminals, route_segments(routes))
-    write(out, OSM, places, {"gazetteer_islands": {**GAZETTEER_ISLANDS, "rows": islands_of(gazetteers, islands)}})
+    write(out, OSM, places, {"gazetteer_islands": {**GAZETTEER_ISLANDS, "rows": islands_of(gazetteers, islands)}},
+          added=added, listed="osm")
 
 
 def main() -> None:
@@ -439,22 +478,25 @@ def main() -> None:
     g = sub.add_parser("gazetteers")
     g.add_argument("names")
     g.add_argument("out")
+    g.add_argument("--added", help="the hand-kept additions, places-added.json")
     o = sub.add_parser("osm")
     o.add_argument("out")
     o.add_argument("extracts", nargs="+")
     o.add_argument("--bbox", required=True)
     o.add_argument("--routes", required=True, help="the map's ferry routes, from scripts/ferries.py")
     o.add_argument("--gazetteers", required=True, help="the gazetteers' list, to say which island each of its places is on")
+    o.add_argument("--added", help="the hand-kept additions, places-added.json")
     k = sub.add_parser("parks")
     k.add_argument("parks", help="the parks' names, from scripts/parks.py, which says which are on the shore")
     k.add_argument("out")
     args = parser.parse_args()
+    added = json.load(open(args.added, encoding="utf-8")) if getattr(args, "added", None) else None
     if args.list == "gazetteers":
-        gazetteers(args.names, args.out)
+        gazetteers(args.names, args.out, added)
     elif args.list == "parks":
         parks(args.parks, args.out)
     else:
-        osm(args.out, args.extracts, tuple(float(x) for x in args.bbox.split(",")), args.routes, args.gazetteers)
+        osm(args.out, args.extracts, tuple(float(x) for x in args.bbox.split(",")), args.routes, args.gazetteers, added)
 
 
 if __name__ == "__main__":

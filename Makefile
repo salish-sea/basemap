@@ -362,9 +362,10 @@ $(OUT)/boundary.geojsons: $(MARITIME_BOUNDARIES) Makefile
 	  -clipdst $(WEST) $(SOUTH) $(EAST) $(NORTH) -select BOUND_ID \
 	  -where "FEAT_TYPE = 'Maritime Boundary' AND NOTE LIKE 'US/Canada%' AND UNILATERAL = 0"
 
-# The marine names as a list, apart from the OpenStreetMap names, whose licence differs.
-$(OUT)/places-gazetteers.json: $(OUT)/names.geojsons scripts/places.py
-	uv run -q scripts/places.py gazetteers $< $@
+# The marine names as a list, apart from the OpenStreetMap names, whose licence differs, with
+# the places that reports name and the rules leave out, kept by hand in places-added.json.
+$(OUT)/places-gazetteers.json: $(OUT)/names.geojsons places-added.json scripts/places.py
+	uv run -q scripts/places.py gazetteers $< $@ --added=places-added.json
 
 # The water regions (decisions/027): one per water name the map labels, covering the water.
 # Over the Salish Sea and the coasts its whales use; at about 90 m the whole range would need
@@ -515,10 +516,10 @@ $(OUT)/landmarks.geojsons: $(OSM_FILES) scripts/landmarks.py $(REGION_SETTINGS)
 # Islands, towns and ferry terminals, as a list (decisions/018).
 # It also says which island each of the gazetteers' places is on, from OpenStreetMap's
 # outlines, so it reads the gazetteers' list.
-$(OUT)/places-osm.json: $(OSM_FILES) $(OUT)/ferry_routes.geojsons $(OUT)/places-gazetteers.json scripts/places.py $(REGION_SETTINGS)
+$(OUT)/places-osm.json: $(OSM_FILES) $(OUT)/ferry_routes.geojsons $(OUT)/places-gazetteers.json places-added.json scripts/places.py $(REGION_SETTINGS)
 	mkdir -p $(OUT)
 	uv run -q scripts/places.py osm $@ $(OSM_FILES) --bbox=$(BBOX) --routes=$(OUT)/ferry_routes.geojsons \
-	  --gazetteers=$(OUT)/places-gazetteers.json
+	  --gazetteers=$(OUT)/places-gazetteers.json --added=places-added.json
 
 # The parks on the shore, as a third list, which a search doesn't load (decisions/018).
 $(OUT)/places-parks.json: $(OUT)/parks.geojsons scripts/places.py
