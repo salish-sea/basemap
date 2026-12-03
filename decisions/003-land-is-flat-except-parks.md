@@ -18,4 +18,4 @@ Nature reserves and protected areas were at first not tinted. Some of their boun
 
 ## Known problems
 
-- A park whose boundary in OpenStreetMap takes in the water around it would tint that water too. None shows over the Haro Strait test window now that reserves are left out.
+- A park whose boundary in OpenStreetMap takes in the water around it would tint that water too. None shows over the Haro Strait test window now that reserves are left out. (Fixed 2026-12-03: every park is now tinted from its outline less the sea, [decision 026](026-parks-are-named-at-their-headquarters-and-reserves-tinted-on-the-land.md).)
