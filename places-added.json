@@ -1,0 +1,67 @@
+{
+  "_": "Hand-kept additions to the place lists (#62): names that sighting reports use and the lists' rules leave out, each with who asked and why. 'places' are added to the gazetteers' list at 'at', [lon, lat], whatever their kind or zoom; 'id' says where the point comes from, a GNIS feature or a hand. 'other_names' adds a name to a place already in the list named by 'list', which must hold it; 'at' is that place's point in the list. Either is left out of a region whose box doesn't hold its point.",
+  "places": [
+    {
+      "name": "Deception Pass", "kind": "water", "at": [-122.6437, 48.40616], "id": "by hand (GNIS 1504381 names it)",
+      "why": "Peter, 2026-12-02: reports name the pass, and without it the finder read them as Deception Pass State Park; the map labels it from zoom 13, after the lists' last. Under the bridge's main span, midway between Whidbey and Pass Island"
+    },
+    {
+      "name": "Boston Harbor", "kind": "water", "at": [-122.9048, 47.1427], "id": "the map's label point (GNIS)",
+      "why": "Peter, 2026-12-02: 8 staff-points reports name it; the map labels it from zoom 13, after the lists' last"
+    },
+    {
+      "name": "Cultus Bay", "kind": "water", "at": [-122.4009, 47.9154], "id": "the map's label point (GNIS)",
+      "why": "Peter, 2026-12-02: 6 staff-points reports name it; the map labels it from zoom 13, after the lists' last"
+    },
+    {
+      "name": "Baby Island", "kind": "island", "at": [-122.52738, 48.09926], "id": "GNIS 1505336",
+      "why": "Peter, 2026-12-02: 13 staff-points reports name it; the lists leave out islets"
+    },
+    {
+      "name": "Double Bluff", "kind": "point", "at": [-122.55126, 47.97287], "id": "GNIS 1504517",
+      "why": "Peter, 2026-12-02: 6 staff-points reports name it; GNIS calls it a cliff, a class the lists don't read"
+    },
+    {
+      "name": "Fox Spit", "kind": "point", "at": [-122.505, 48.09601], "id": "by hand",
+      "why": "Peter, 2026-12-02: 7 staff-points reports name it, and no government source does; on Whidbey's shore just east of Baby Island"
+    },
+    {
+      "name": "Deception Pass campground", "kind": "point", "at": [-122.66472, 48.39698], "id": "by hand",
+      "why": "Peter, 2026-12-02: a particular place, on the park's west shore on the Whidbey side; at West Beach, by Cranberry Lake"
+    },
+    {
+      "name": "Vaughn", "kind": "community", "at": [-122.76319, 47.34426], "id": "GNIS 1512759",
+      "why": "Peter, 2026-12-02: 3 staff-points reports name it; a populated place in GNIS and a hamlet in OpenStreetMap, neither of which the lists read"
+    },
+    {
+      "name": "Seabeck", "kind": "community", "at": [-122.82849, 47.63954], "id": "GNIS 1525535",
+      "why": "Peter, 2026-12-02: 2 staff-points reports name it; a populated place in GNIS and a hamlet in OpenStreetMap, neither of which the lists read"
+    },
+    {
+      "name": "Titlow", "kind": "community", "at": [-122.5529, 47.24649], "id": "GNIS 1513223", "other_names": ["Titlow Beach"],
+      "why": "Peter, 2026-12-02: 6 staff-points reports name it, as Titlow or Titlow Beach; a populated place in GNIS"
+    },
+    {
+      "name": "Hidden Beach", "kind": "community", "at": [-122.56037, 48.1247], "id": "by hand",
+      "why": "Peter, 2026-12-02: 22 staff-points reports name it, and no government source does; on Whidbey's shore on Saratoga Passage, where the staff placed them"
+    },
+    {
+      "name": "Summerland", "kind": "community", "at": [-122.4, 48.08505], "id": "by hand",
+      "why": "Peter, 2026-12-02: 3 staff-points reports name it, and no government source does; on Camano's shore south of Mabana"
+    },
+    {
+      "name": "Magnolia", "kind": "neighbourhood", "at": [-122.40124, 47.65232], "id": "GNIS 1512420", "other_names": ["Magnolia Bluff"],
+      "why": "Peter, 2026-12-02: 4 staff-points reports name it, and it has a waterfront (decisions/031), which SalishSea.io finds by this name; GNIS names it Magnolia Bluff"
+    }
+  ],
+  "other_names": [
+    {
+      "name": "Alki", "of": "Alki Point", "list": "gazetteers", "at": [-122.41985, 47.57593],
+      "why": "Peter, 2026-12-02: reports write 'Alki' alone for the point and its lighthouse"
+    },
+    {
+      "name": "Harstene", "of": "Harstine Island", "list": "osm", "at": [-122.88367, 47.23222],
+      "why": "Peter, 2026-12-02: an older spelling, which a report uses"
+    }
+  ]
+}
