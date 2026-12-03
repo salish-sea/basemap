@@ -264,7 +264,7 @@ def waterfront(parts, edge, entry):
     name = entry["name"]
     lat0 = sum(y for _, y in entry["ends"]) / 2
     a, b = (to_metres(shapely.Point(*p), lat0) for p in entry["ends"])
-    near = [to_metres(p, lat0) for p in parts if p.distance(shapely.Point(*entry["ends"][0])) < 0.05]
+    near = [to_metres(p, lat0) for p in parts if any(p.distance(shapely.Point(*e)) < 0.05 for e in entry["ends"])]
     if not near:
         sys.exit(f"waterfronts: {name}'s ends are on no land that was read")
     piece, other = (min(near, key=lambda p: p.exterior.distance(end)) for end in (a, b))
@@ -275,6 +275,8 @@ def waterfront(parts, edge, entry):
         if ring.distance(end) > END_OFF_M:
             sys.exit(f"waterfronts: an end of {name} is {ring.distance(end):.0f} m from the shore")
     lo, hi = sorted((ring.project(a), ring.project(b)))
+    if hi - lo < 1:
+        sys.exit(f"waterfronts: {name}'s ends are the same point on the shore")
     # The ring's two ways between the ends; one that starts or stops at the ring's first point
     # has no part on that side of it.
     inner = substring(ring, lo, hi)
