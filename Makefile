@@ -420,7 +420,8 @@ $(OUT)/regions.pmtiles: $(OUT)/regions.geojsons
 $(OUT)/places-regions.json: $(OUT)/regions.geojsons scripts/regions_list.ts
 	node scripts/regions_list.ts $< $@
 # The outlines of the Salish Sea's islands, from the same land, the water mask and the
-# gazetteers, for measuring how far a sighting was from an island's shore (decisions/030).
+# gazetteers, for measuring how far a sighting was from an island's shore (decisions/030),
+# and the towns' waterfronts, traced along the same land between ends kept by hand (decisions/031).
 # Over the search lists' box (scripts/places.py, SEARCH_AREA), clipped to the regions' on the window.
 OUTLINES_BBOX := $(if $(filter coast,$(REGION)),-126.0$(comma)47.0$(comma)-122.0$(comma)50.5,$(REGIONS_BBOX))
 # The record of that box, so that changing it rebuilds the outlines.
@@ -430,9 +431,10 @@ $(OUTLINES_SETTINGS): FORCE
 	@echo '$(OUTLINES_BBOX)' > $@.new
 	@if cmp -s $@.new $@; then rm $@.new; else mv $@.new $@; fi
 $(OUT)/places-outlines.json: $(OUT)/region-land.geojsons $(OUT)/water-mask.png $(OUT)/water-mask.json $(GNIS) $(CGN) \
-    scripts/outlines.py scripts/regions.py $(OUTLINES_SETTINGS)
+    waterfronts.json scripts/outlines.py scripts/regions.py $(OUTLINES_SETTINGS)
 	uv run -q scripts/outlines.py $(OUT)/region-land.geojsons $(OUT)/water-mask.png $@ \
-	  $(addprefix --gnis=,$(GNIS)) --cgn=$(CGN) --bbox=$(OUTLINES_BBOX) --land-bbox=$(REGIONS_BBOX)
+	  $(addprefix --gnis=,$(GNIS)) --cgn=$(CGN) --bbox=$(OUTLINES_BBOX) --land-bbox=$(REGIONS_BBOX) \
+	  --waterfronts=waterfronts.json
 
 # Every name is kept (-r1); each leaves the tiles below its own zoom.
 $(OUT)/marine.pmtiles: $(OUT)/names.geojsons $(OUT)/boundary.geojsons

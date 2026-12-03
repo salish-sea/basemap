@@ -4,6 +4,8 @@ What changed in each version of the basemap, for someone using it, newest first.
 
 ## Unreleased
 
+- `places-outlines.json` also holds the waterfronts of towns that reports name, as kind `waterfront`: the stretch of shore a report means by the name, such as Edmonds's downtown waterfront and ferry landing rather than the city's limits. The first are Kingston, Edmonds, Mukilteo, Clinton, Langley, Tacoma, Everett, Seattle and Magnolia. Each is a band about 100 m wide across the shore, traced along the charts' shore between two ends kept by hand in `waterfronts.json`, with the town's point in GNIS ([decision 031](decisions/031-towns-waterfronts-are-traced-between-ends-kept-by-hand.md)).
+
 ## 2026.11.5 — 2026-11-30
 
 [Index page](https://tiles.salishsea.io/2026.11.5/index.html) · [Changes](https://github.com/salish-sea/basemap/compare/2026.11.4...2026.11.5)
