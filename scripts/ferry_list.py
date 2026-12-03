@@ -94,6 +94,14 @@ def ends(lines: list[LineString], landings: list[tuple[str, Point]]) -> list[tup
     return sorted(found, key=lambda e: e[0])
 
 
+def together(these: tuple, those: tuple) -> bool:
+    """Whether two routes' ends lie together, either way round: a crossing that runs north and
+    south can have either end the further west, depending on how each was mapped."""
+    near = lambda p, q: metres(*p).distance(metres(*q)) <= SAME_ROUTE
+    (a, b), (c, d) = these, those
+    return (near(a, c) and near(b, d)) or (near(a, d) and near(b, c))
+
+
 def rounded(c) -> list:
     return [round(c[0], 5), round(c[1], 5)]
 
@@ -123,11 +131,12 @@ def main() -> None:
                 continue
             (a, ta), (b, tb) = ends(lines, landings)
             network = feature["properties"].get("network") or ""
-            same = next((r for r in routes if r["name"] == name
-                         and metres(*r["ends"][0]).distance(metres(*a)) <= SAME_ROUTE
-                         and metres(*r["ends"][1]).distance(metres(*b)) <= SAME_ROUTE), None)
+            same = next((r for r in routes if r["name"] == name and together(r["ends"], (a, b))), None)
             if same:
+                # One route mapped twice: its ends and terminals are worked out again from both lines.
                 same["lines"] = joined(unary_union(same["lines"] + lines))
+                (a, ta), (b, tb) = ends(same["lines"], landings)
+                same.update(ends=(a, b), terminals=[ta, tb])
                 if network and network not in same["networks"]:
                     same["networks"].append(network)
                 continue
