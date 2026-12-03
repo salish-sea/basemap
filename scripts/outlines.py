@@ -2,10 +2,11 @@
 # requires-python = ">=3.12"
 # dependencies = ["rasterio>=1.4", "numpy>=2", "scipy>=1.14", "shapely>=2.1"]
 # ///
-"""The outlines of the Salish Sea's islands, from government data only (decisions/030).
+"""The outlines of the Salish Sea's islands, and its towns' waterfronts, from government data only
+(decisions/030, 031).
 
     uv run scripts/outlines.py LAND.geojsons MASK.png OUT.json --gnis=GNIS_WA.txt ... --cgn=CGN_BC.csv \\
-        --bbox=W,S,E,N --land-bbox=W,S,E,N
+        --bbox=W,S,E,N --land-bbox=W,S,E,N --waterfronts=waterfronts.json
 
 Reads the charts' and the province's land (scripts/region_land.py), the water mask that
 scripts/regions.py writes with the JSON beside it that places it, and the islands the two
@@ -39,6 +40,11 @@ Outlines are simplified to about 90 m, the water mask's cell, those of one piece
 so that they still meet; an island under a hectare (about 100 m across) has none. Each island's
 point is the gazetteer's, or, where simplifying has left it just outside the outline, the
 nearest point inside.
+
+Each waterfront in the hand-kept list (waterfronts.json, decisions/031) is the shore between its
+two ends: both are moved to the nearest shore of the one piece of land they are both nearest, and
+the shore is traced the shorter way round between them, simplified to about 90 m as the islands
+are and widened about 50 m either side, so that it is a narrow band lying across the shore.
 """
 
 import argparse
@@ -56,7 +62,7 @@ from rasterio.transform import from_bounds
 from scipy import ndimage
 from shapely.geometry import box, mapping, shape
 import shapely.ops
-from shapely.ops import unary_union
+from shapely.ops import substring, unary_union
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from regions import gazetteer_places, km, lines  # noqa: E402
@@ -80,6 +86,15 @@ DECIMALS = 4
 # An island smaller than this, in km², has no outline: under about 100 m across, its point
 # says as much.
 MIN_KM2 = 0.01
+# How far a waterfront's band reaches either side of the shore, and how far its hand-kept ends
+# may be from the shore, in metres: the ends are kept on the charts' shore, so only a change in
+# the land moves them.
+BAND_M = 50
+END_OFF_M = 50
+# How far a waterfront's traced shore may differ from the length kept with it, as a fraction: a
+# change in the land near an end, or a trace the wrong way round, stops the build rather than
+# publishing a shape no one reviewed.
+LENGTH_SLACK = 0.1
 
 ABOUT = {
     "about": "Outlines of the Salish Sea's islands, the land each island named in the two gazetteers is on, "
@@ -87,7 +102,10 @@ ABOUT = {
              "from an island's shore. Names are the gazetteers' own, and not always the names people use; each "
              "point is the gazetteer's, or, for a few small islands whose point simplifying left outside, a point "
              "just inside the nearest shore. Islands with no land of their own, groups of islands and islands under about "
-             "100 m across have no outline",
+             "100 m across have no outline. Also the waterfronts of towns and neighbourhoods that reports name "
+             "(kind 'waterfront'): the stretch of shore a report means by the name, between two ends chosen by hand, "
+             "as a band about 100 m wide across the shore. A waterfront's name is spelt as the place lists spell it "
+             "(Magnolia, which GNIS calls Magnolia Bluff); its point and id are the town's in GNIS, often inland",
     "sources": [
         "Geographic Names Information System, U.S. Geological Survey (public domain)",
         "Canadian Geographical Names Database, Natural Resources Canada (Open Government Licence – Canada)",
@@ -226,6 +244,57 @@ def inside_point(g, x, y):
     return round(deep.x, 5), round(deep.y, 5)
 
 
+def to_metres(g, lat0):
+    """A geometry in degrees, in metres on a plane about latitude `lat0`."""
+    k = math.cos(math.radians(lat0)) * 111_320
+    return shapely.transform(g, lambda c: np.column_stack([c[:, 0] * k, c[:, 1] * 111_320]))
+
+
+def to_degrees(g, lat0):
+    k = math.cos(math.radians(lat0)) * 111_320
+    return shapely.transform(g, lambda c: np.column_stack([c[:, 0] / k, c[:, 1] / 111_320]))
+
+
+def waterfront(parts, edge, entry):
+    """A waterfront's band: the shore between its two ends, traced the shorter way round the piece
+    of land both are nearest, simplified to about 90 m and widened BAND_M either side. Exits with
+    a message, rather than publish a shape no one reviewed, for ends nearest different pieces of
+    land or more than END_OFF_M from the shore, a shore that reaches the edge of the land that was
+    read, or one whose length is not the length kept with it."""
+    name = entry["name"]
+    lat0 = sum(y for _, y in entry["ends"]) / 2
+    a, b = (to_metres(shapely.Point(*p), lat0) for p in entry["ends"])
+    near = [to_metres(p, lat0) for p in parts if any(p.distance(shapely.Point(*e)) < 0.05 for e in entry["ends"])]
+    if not near:
+        sys.exit(f"waterfronts: {name}'s ends are on no land that was read")
+    piece, other = (min(near, key=lambda p: p.exterior.distance(end)) for end in (a, b))
+    if piece is not other:
+        sys.exit(f"waterfronts: {name}'s ends are nearest different pieces of land")
+    ring = shapely.LineString(piece.exterior.coords)
+    for end in (a, b):
+        if ring.distance(end) > END_OFF_M:
+            sys.exit(f"waterfronts: an end of {name} is {ring.distance(end):.0f} m from the shore")
+    lo, hi = sorted((ring.project(a), ring.project(b)))
+    if hi - lo < 1:
+        sys.exit(f"waterfronts: {name}'s ends are the same point on the shore")
+    # The ring's two ways between the ends; one that starts or stops at the ring's first point
+    # has no part on that side of it.
+    inner = substring(ring, lo, hi)
+    arcs = [g for g in (substring(ring, hi, ring.length), substring(ring, 0, lo)) if g.geom_type == "LineString"]
+    outer = shapely.line_merge(shapely.MultiLineString([g.coords for g in arcs])) if arcs else shapely.LineString()
+    shore = inner if inner.geom_type == "LineString" and (outer.is_empty or inner.length <= outer.length) else outer
+    if shore.is_empty or shore.geom_type != "LineString":
+        sys.exit(f"waterfronts: {name}'s ends are the same point on the shore")
+    if shore.distance(to_metres(edge, lat0)) < 1:
+        sys.exit(f"waterfronts: {name}'s shore reaches the edge of the land that was read")
+    km_ = shore.length / 1000
+    if abs(km_ - entry["km"]) > LENGTH_SLACK * entry["km"]:
+        sys.exit(f"waterfronts: {name}'s shore is {km_:.1f} km, not the {entry['km']} km kept with it; "
+                 "look at it on a map, and correct its ends or its length")
+    band = shore.simplify(SIMPLIFY * 111_320).buffer(BAND_M, cap_style="flat")
+    return shapely.set_precision(to_degrees(band, lat0), 10 ** -DECIMALS), km_
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("land")
@@ -235,6 +304,7 @@ def main():
     ap.add_argument("--cgn", required=True)
     ap.add_argument("--bbox", required=True, help="the islands' points must lie in this box")
     ap.add_argument("--land-bbox", required=True, help="the box LAND was clipped to (scripts/region_land.py's --bbox)")
+    ap.add_argument("--waterfronts", help="the hand-kept list of waterfronts (decisions/031)")
     a = ap.parse_args()
     W, S, E, N = map(float, a.bbox.split(","))
     inside = box(W, S, E, N)
@@ -252,7 +322,10 @@ def main():
     # lists a few twice), while two of one name farther apart are two.
     on = {}
     skipped = {"group": 0, "off the land": 0, "on land the box cuts, such as the mainland": 0, "inland": 0}
+    towns = {}  # each town's point, by its id in the gazetteer, to check the waterfronts' against
     for name, x, y, kind, sid in gazetteer_places(a.gnis, a.cgn):
+        if kind == "town":
+            towns[sid] = (x, y)
         if kind != "island" or not inside.contains(shapely.Point(x, y)):
             continue
         if GROUP.search(name):
@@ -330,11 +403,26 @@ def main():
             out.append({"type": "Feature",
                         "properties": {"name": name, "kind": "island", "lon": lon, "lat": lat, "id": sid},
                         "geometry": mapping(g)})
-    out.sort(key=lambda f: (f["properties"]["name"], f["properties"]["id"]))
+    fronts = json.load(open(a.waterfronts))["waterfronts"] if a.waterfronts else []
+    if len({w["name"] for w in fronts}) < len(fronts):
+        sys.exit("waterfronts: a name is given twice")
+    published = 0
+    for w in fronts:
+        if not inside.contains(shapely.Point(*w["at"])):
+            continue
+        published += 1
+        if w["id"] not in towns or km(towns[w["id"]], w["at"]) > 0.01:
+            sys.exit(f"waterfronts: {w['name']}'s point is not that of {w['id']}, a town in the gazetteers")
+        g, km_ = waterfront(parts, window.exterior, w)
+        print(f"{w['name']}'s waterfront: {km_:.1f} km of shore, {w['between']}", file=sys.stderr)
+        out.append({"type": "Feature",
+                    "properties": {"name": w["name"], "kind": "waterfront", "lon": w["at"][0], "lat": w["at"][1], "id": w["id"]},
+                    "geometry": mapping(g)})
+    out.sort(key=lambda f: (f["properties"]["name"], f["properties"]["kind"], f["properties"]["id"]))
     with open(a.out + ".new", "w") as f:
         json.dump({"type": "FeatureCollection", **ABOUT, "features": out}, f, ensure_ascii=False, separators=(",", ":"))
     os.replace(a.out + ".new", a.out)
-    print(f"{len(out)} island outlines; {small} too small; no outline: " + ", ".join(f"{v} {k}" for k, v in skipped.items()))
+    print(f"{len(out) - published} island outlines, {published} waterfront{'' if published == 1 else 's'}; {small} too small; no outline: " + ", ".join(f"{v} {k}" for k, v in skipped.items()))
 
 
 if __name__ == "__main__":
