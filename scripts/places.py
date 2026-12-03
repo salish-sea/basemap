@@ -6,7 +6,7 @@
 
 Two lists, kept apart because their licences differ:
 
-  places.py gazetteers names.geojsons places-gazetteers.json --added=places-added.json
+  places.py gazetteers names.geojsons places-gazetteers.json --added=places-added.json --bbox=W,S,E,N
       the water bodies and points that scripts/names.py chose from GNIS and CGNDB
       (decisions/006), at the positions and zooms the map labels them, and the places kept
       by hand in places-added.json, which reports name and the rules below leave out;
@@ -149,21 +149,27 @@ def searched(place: list) -> bool:
     return True
 
 
-def with_added(places: list[list], added: dict, listed: str) -> list[list]:
-    """The list's places with the hand-kept ones (places-added.json): its places, if this is the
-    gazetteers' list, and the other names of places this list holds. Exits on a place the list
-    already holds, or another name for a place it doesn't, so that neither is lost unnoticed."""
+def with_added(places: list[list], added: dict, listed: str, box: tuple[float, float, float, float]) -> list[list]:
+    """The list's places with the hand-kept ones (places-added.json) that lie in the region's box:
+    its places, if this is the gazetteers' list, and the other names of places this list holds.
+    Exits on a place the list already holds, or another name for a place in the box that the list
+    doesn't hold, so that neither is lost unnoticed."""
     west, south, east, north = SEARCH_AREA
+    w, s, e, n = box
+    inside = lambda lon, lat: w <= lon <= e and s <= lat <= n
     have = {(p[0], p[1]) for p in places}
     for a in added.get("places", []) if listed == "gazetteers" else []:
         lon, lat = a["at"]
-        if (a["name"], a["kind"]) in have:
-            sys.exit(f"places-added.json: the list already holds {a['name']} ({a['kind']}); take it out of places-added.json")
         if not (west <= lon <= east and south <= lat <= north):
             sys.exit(f"places-added.json: {a['name']} is outside the search's area")
+        if not inside(lon, lat):
+            continue
+        if (a["name"], a["kind"]) in have:
+            sys.exit(f"places-added.json: the list already holds {a['name']} ({a['kind']}); take it out of places-added.json")
+        have.add((a["name"], a["kind"]))
         places.append([a["name"], a["kind"], rounded(lon), rounded(lat), ADDED_ZOOM, list(a.get("other_names", []))])
     for o in added.get("other_names", []):
-        if o["list"] != listed:
+        if o["list"] != listed or not inside(*o["at"]):
             continue
         rows = [p for p in places if p[0] == o["of"]]
         if not rows:
@@ -175,17 +181,18 @@ def with_added(places: list[list], added: dict, listed: str) -> list[list]:
 
 
 def write(path: str, header: dict, places: list[list], extra: dict | None = None,
-          added: dict | None = None, listed: str = "") -> None:
+          added: dict | None = None, listed: str = "", box: tuple[float, float, float, float] = SEARCH_AREA) -> None:
     places = [p for p in places if searched(p)]
     if added:
-        places = with_added(places, added, listed)
+        places = with_added(places, added, listed, box)
     places.sort(key=lambda p: (p[0].casefold(), p[1], p[3], p[2]))
     with open(path, "w", encoding="utf-8") as f:
         json.dump({**header, "columns": COLUMNS, "places": places, **(extra or {})}, f, ensure_ascii=False, separators=(",", ":"))
         f.write("\n")
 
 
-def gazetteers(names: str, out: str, added: dict | None = None) -> None:
+def gazetteers(names: str, out: str, added: dict | None = None,
+               box: tuple[float, float, float, float] = SEARCH_AREA) -> None:
     places = []
     with open(names, encoding="utf-8") as f:
         for line in f:
@@ -193,7 +200,7 @@ def gazetteers(names: str, out: str, added: dict | None = None) -> None:
             p = feature["properties"]
             lon, lat = feature["geometry"]["coordinates"]
             places.append([p["name"], p["kind"], rounded(lon), rounded(lat), p["minzoom"], []])
-    write(out, GAZETTEERS, places, added=added, listed="gazetteers")
+    write(out, GAZETTEERS, places, added=added, listed="gazetteers", box=box)
 
 
 def fit_zoom(west: float, south: float, east: float, north: float) -> int:
@@ -469,7 +476,7 @@ def osm(out: str, extracts: list[str], box: tuple[float, float, float, float], r
     terminals = [p for p in places if p[1] == "ferry_terminal"]
     places = [p for p in places if p[1] != "ferry_terminal"] + landings(terminals, route_segments(routes))
     write(out, OSM, places, {"gazetteer_islands": {**GAZETTEER_ISLANDS, "rows": islands_of(gazetteers, islands)}},
-          added=added, listed="osm")
+          added=added, listed="osm", box=box)
 
 
 def main() -> None:
@@ -479,6 +486,7 @@ def main() -> None:
     g.add_argument("names")
     g.add_argument("out")
     g.add_argument("--added", help="the hand-kept additions, places-added.json")
+    g.add_argument("--bbox", help="the region's box, W,S,E,N: hand-kept places outside it are left out")
     o = sub.add_parser("osm")
     o.add_argument("out")
     o.add_argument("extracts", nargs="+")
@@ -492,7 +500,8 @@ def main() -> None:
     args = parser.parse_args()
     added = json.load(open(args.added, encoding="utf-8")) if getattr(args, "added", None) else None
     if args.list == "gazetteers":
-        gazetteers(args.names, args.out, added)
+        box = tuple(float(x) for x in args.bbox.split(",")) if args.bbox else SEARCH_AREA
+        gazetteers(args.names, args.out, added, box)
     elif args.list == "parks":
         parks(args.parks, args.out)
     else:

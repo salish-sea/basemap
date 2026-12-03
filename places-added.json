@@ -1,5 +1,5 @@
 {
-  "_": "Hand-kept additions to the place lists (#62): names that sighting reports use and the lists' rules leave out, each with who asked and why. 'places' are added to the gazetteers' list at 'at', [lon, lat], whatever their kind or zoom; 'id' says where the point comes from, a GNIS feature or a hand. 'other_names' adds a name to a place already in the list named by 'list', which must hold it.",
+  "_": "Hand-kept additions to the place lists (#62): names that sighting reports use and the lists' rules leave out, each with who asked and why. 'places' are added to the gazetteers' list at 'at', [lon, lat], whatever their kind or zoom; 'id' says where the point comes from, a GNIS feature or a hand. 'other_names' adds a name to a place already in the list named by 'list', which must hold it; 'at' is that place's point in the list. Either is left out of a region whose box doesn't hold its point.",
   "places": [
     {
       "name": "Deception Pass", "kind": "water", "at": [-122.6437, 48.40616], "id": "by hand (GNIS 1504381 names it)",
@@ -56,11 +56,11 @@
   ],
   "other_names": [
     {
-      "name": "Alki", "of": "Alki Point", "list": "gazetteers",
+      "name": "Alki", "of": "Alki Point", "list": "gazetteers", "at": [-122.41985, 47.57593],
       "why": "Peter, 2026-12-02: reports write 'Alki' alone for the point and its lighthouse"
     },
     {
-      "name": "Harstene", "of": "Harstine Island", "list": "osm",
+      "name": "Harstene", "of": "Harstine Island", "list": "osm", "at": [-122.88367, 47.23222],
       "why": "Peter, 2026-12-02: an older spelling, which a report uses"
     }
   ]

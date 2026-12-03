@@ -364,8 +364,8 @@ $(OUT)/boundary.geojsons: $(MARITIME_BOUNDARIES) Makefile
 
 # The marine names as a list, apart from the OpenStreetMap names, whose licence differs, with
 # the places that reports name and the rules leave out, kept by hand in places-added.json.
-$(OUT)/places-gazetteers.json: $(OUT)/names.geojsons places-added.json scripts/places.py
-	uv run -q scripts/places.py gazetteers $< $@ --added=places-added.json
+$(OUT)/places-gazetteers.json: $(OUT)/names.geojsons places-added.json scripts/places.py $(REGION_SETTINGS)
+	uv run -q scripts/places.py gazetteers $< $@ --added=places-added.json --bbox=$(BBOX)
 
 # The water regions (decisions/027): one per water name the map labels, covering the water.
 # Over the Salish Sea and the coasts its whales use; at about 90 m the whole range would need
