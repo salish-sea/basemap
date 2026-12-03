@@ -4,6 +4,10 @@ What changed in each version of the basemap, for someone using it, newest first.
 
 ## Unreleased
 
+## 2026.12.2 — 2026-12-03
+
+[Index page](https://tiles.salishsea.io/2026.12.2/index.html) · [Changes](https://github.com/salish-sea/basemap/compare/2026.12.1...2026.12.2)
+
 - A new list, `places-ferries.json`, holds the Salish Sea's regular ferry routes (Washington State Ferries, BC Ferries, the Lummi Island ferry, Black Ball's Coho and the Victoria Clipper) as OpenStreetMap maps them and the map draws them, each with its name, its network, and the landings at its two ends, named as the OpenStreetMap list names them. It is for reading reports that place whales by a ferry lane, and is under the ODbL ([decision 018](decisions/018-the-names-the-map-labels-are-published-as-lists.md)).
 - Parks are tinted only on their land. Many parks' boundaries take in the water around them, and the map tinted that too: Flores Island Provincial Park's tint covered Cow Bay, and Pacific Rim National Park Reserve's much of Barkley Sound. Every park is now tinted from its own outline less the sea, as the nature reserves named as parks already were, and a park the map doesn't name is no longer tinted ([decision 026](decisions/026-parks-are-named-at-their-headquarters-and-reserves-tinted-on-the-land.md)).
 
