@@ -52,6 +52,8 @@ GENERIC_WORDS = {"ferry", "terminal", "island", "islands", "harbour", "harbor", 
 NETWORKS = {"Washington State Ferries", "BC Ferries"}
 # Other names people call a route by, which a reader of reports should know (Peter, 2026-12-03):
 # the Port Angeles–Victoria ferry is "the Coho", after its ship, or "Black Ball", after its line.
+# Only names of a route, its ship or its line: never a landing's short name, such as "Orcas" for
+# Orcas Island, which reports use for the whales ("Orcas seen heading north").
 OTHER_NAMES = {
     "Port Angeles ↔ Victoria": ["Coho", "Black Ball"],
 }
