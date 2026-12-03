@@ -171,9 +171,11 @@ def with_added(places: list[list], added: dict, listed: str, box: tuple[float, f
     for o in added.get("other_names", []):
         if o["list"] != listed or not inside(*o["at"]):
             continue
-        rows = [p for p in places if p[0] == o["of"]]
+        # Only the one at its point, since two places may share a name (the Cattle Points).
+        lon, lat = o["at"]
+        rows = [p for p in places if p[0] == o["of"] and abs(p[2] - lon) < SAME and abs(p[3] - lat) < SAME]
         if not rows:
-            sys.exit(f"places-added.json: the {listed} list holds no {o['of']} to call {o['name']}")
+            sys.exit(f"places-added.json: the {listed} list holds no {o['of']} at {lon}, {lat} to call {o['name']}")
         for p in rows:
             if o["name"] not in p[5]:
                 p[5] = p[5] + [o["name"]]
