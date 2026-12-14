@@ -8,7 +8,7 @@ This file says how the basemap is built, pictured and published. What it is and 
 
 **To work on the style and build the test window,** on macOS or Linux:
 
-- **Node,** at the version in [.nvmrc](.nvmrc), with pnpm, which `corepack enable pnpm` provides.
+- **Node,** at the version in [.nvmrc](.nvmrc), with pnpm at the version that `packageManager` in [package.json](package.json) names. Node 26 has no corepack: `npm install -g pnpm` installs a pnpm, which then runs the named version itself.
 - **uv,** which runs the Python scripts, each with the packages its lockfile pins.
 - **GDAL's command-line tools** (`ogr2ogr`, `gdalwarp` and the rest), **tippecanoe**, the **`pmtiles`** command and **`bsdtar`**.
 - For the README's pictures: **`cwebp`**, and Playwright's Chromium, installed once with `pnpm exec playwright install chromium`.
