@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "serve": "vite viewer"
   },
@@ -13,7 +14,7 @@
   },
   "devDependencies": {
     "@types/geojson": "7946.0.16",
-    "@types/node": "24.13.3",
+    "@types/node": "26.6.12",
     "playwright": "1.62.0",
     "typescript": "7.0.2",
     "vite": "8.3.4"
