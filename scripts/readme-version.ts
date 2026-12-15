@@ -3,7 +3,8 @@
 // It checks that the version's style and index page are on tiles.salishsea.io, and rewrites the
 // README's lines between the `newest-version` comments to link them; the index page links the
 // rest of the version's files. It also moves the README's other versioned URLs, such as the
-// example's style, to the version. Commit the result.
+// example's style, to the version, and the Leaflet example's image tiles to the version's set,
+// whose URL is named for its contents rather than the version (decisions/014). Commit the result.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -16,6 +17,11 @@ const base = `https://tiles.salishsea.io/${version}`;
 const response = await fetch(`${base}/style.json`);
 if (!response.ok) {
   console.error(`${base}/style.json answered ${response.status}; is ${version} published?`);
+  process.exit(1);
+}
+const images: unknown = (await response.json()).metadata?.['salishsea:images'];
+if (typeof images !== 'string' || !images.startsWith('https://tiles.salishsea.io/images/')) {
+  console.error(`${base}/style.json names no image tiles on tiles.salishsea.io`);
   process.exit(1);
 }
 // Every version since 2026.10.14 has an index page (decisions/007), which links all of its files.
@@ -40,6 +46,7 @@ if (!block.test(readme)) {
 }
 const updated = readme
   .replace(block, (_, start: string, end: string) => [start, ...lines, end].join('\n'))
-  .replaceAll(/https:\/\/tiles\.salishsea\.io\/\d{4}\.\d{2}\.\d+\//g, `${base}/`);
+  .replaceAll(/https:\/\/tiles\.salishsea\.io\/\d{4}\.\d{2}\.\d+\//g, `${base}/`)
+  .replaceAll(/https:\/\/tiles\.salishsea\.io\/images\/[0-9a-f]+\/\{z\}\/\{x\}\/\{y\}\.webp/g, images);
 writeFileSync(file, updated);
 console.log(`${file} now names ${version}`);

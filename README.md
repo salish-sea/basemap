@@ -27,14 +27,17 @@ curl -s https://tiles.salishsea.io/2026.12.2/style.json | jq .metadata
 
 ## Using it
 
-Point a MapLibre map at a version's style. The style reads its tiles from [PMTiles](https://docs.protomaps.com/pmtiles/) archives, so register the `pmtiles` protocol first:
+Point a MapLibre map at a version's style. The style reads its tiles from [PMTiles](https://docs.protomaps.com/pmtiles/) archives, so register the `pmtiles` protocol first. MapLibre 6 has no default export, and under a bundler it must be told where its worker script is; the example gets the script's URL as Vite does, and other bundlers have their own way.
 
 ```js
-import maplibregl from 'maplibre-gl';
+import { addProtocol, Map, setWorkerUrl } from 'maplibre-gl';
+import maplibreWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import { Protocol } from 'pmtiles';
 
-maplibregl.addProtocol('pmtiles', new Protocol().tile);
-const map = new maplibregl.Map({
+setWorkerUrl(maplibreWorker);
+addProtocol('pmtiles', new Protocol().tile);
+const map = new Map({
   container: 'map',
   style: 'https://tiles.salishsea.io/2026.12.2/style.json',
   center: [-123.1, 48.5], zoom: 9,
@@ -49,6 +52,46 @@ const map = new maplibregl.Map({
 - **Draw your data on top.** Layers you add after the style loads go above everything in it, labels included, which is where sightings belong. Their labels can use any font the style's own labels use, or, in versions after 2026.11.4, Work Sans Regular, Medium or Bold, which is published for SalishSea.io's labels; no other fonts are served ([decision 029](decisions/029-work-sans-is-published-for-salishsea-ios-own-labels.md)).
 - **Turn the relief off on a slow device:** `map.setLayoutProperty('relief', 'visibility', 'none')`. The relief is the light and shadow of the seafloor and land, which the browser shades.
 - **Keep the attribution.** The style credits its sources, and MapLibre's attribution control shows them, including that the map is not for navigation.
+
+### With Leaflet
+
+Leaflet can't draw a MapLibre style, so a Leaflet map has two ways to show the basemap.
+
+**Draw the style in a Leaflet layer,** with [`@maplibre/maplibre-gl-leaflet`](https://github.com/maplibre/maplibre-gl-leaflet), which puts a MapLibre map inside the Leaflet map and keeps the two in step. This is the whole map, labels included, at every zoom, and the layer passes the style's credits to Leaflet's attribution control. It costs loading MapLibre: about 450 KB compressed, against Leaflet's 45 KB.
+
+```js
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { addProtocol, setWorkerUrl } from 'maplibre-gl';
+import maplibreWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import '@maplibre/maplibre-gl-leaflet';
+import { Protocol } from 'pmtiles';
+
+setWorkerUrl(maplibreWorker);
+addProtocol('pmtiles', new Protocol().tile);
+const map = L.map('map', {
+  center: [48.5, -123.1], zoom: 10,
+  minZoom: 4, maxBounds: [[15, -180], [70, -90]],
+});
+const basemap = L.maplibreGL({ style: 'https://tiles.salishsea.io/2026.12.2/style.json' }).addTo(map);
+```
+
+**Or show the [image tiles](#image-tiles)** as an ordinary tile layer, which needs nothing but Leaflet. They have no labels, and from zoom 11 they cover only the Salish Sea's shore, so a map that lets people zoom in away from the shore shows only Leaflet's grey background there. Give the layer its credits yourself:
+
+```js
+// The image tiles of the newest version; another version's style names its own.
+L.tileLayer('https://tiles.salishsea.io/images/316e3ac9b2c13c3f/{z}/{x}/{y}.webp', {
+  maxNativeZoom: 14,
+  attribution: '<a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>. Depths: NOAA NCEI, Natural Resources Canada, GEBCO. Boundary: NOAA. Not for navigation',
+}).addTo(map);
+```
+
+Either way:
+
+- **Leaflet's zooms are one more than MapLibre's,** because Leaflet counts in 256-pixel tiles and MapLibre in 512. So the `minZoom` of 3 in the MapLibre example is 4 here, and MapLibre's zoom 9 is Leaflet's 10. The image tiles are already numbered in Leaflet's way.
+- **Leaflet puts latitude first,** in `center` and `maxBounds`.
+- **The advice above still holds.** Markers and other layers draw above the basemap, labels included. To reach the MapLibre map, for instance to turn the relief off, call `basemap.getMaplibreMap()`.
 
 ## Image tiles
 
