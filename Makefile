@@ -618,10 +618,31 @@ $(OUT)/routes.geojsons: $(ROUTES_CACHE)/fetched scripts/routes.py $(REGION_SETTI
 	mkdir -p $(OUT)
 	uv run -q scripts/routes.py build $(ROUTES_CACHE) $@ --bbox=$(BBOX)
 
-# Each feature names its layer, `areas` or `marks`, and a mark its own first zoom.
-$(OUT)/routes.pmtiles: $(OUT)/routes.geojsons
+# Where tankers and cargo ships anchor (decisions/032), from NOAA's charts and Fisheries and
+# Oceans Canada's list of commercial anchorages, fetched once into a folder named for the
+# date, as the lanes are, and kept apart from theirs so that neither is fetched again for
+# the other. Canada's list comes as a zipped geodatabase, which ogr2ogr reads.
+ANCHORAGES_DATE := 261215
+ANCHORAGES_CACHE := $(CACHE)/anchorages-$(ANCHORAGES_DATE)
+$(ANCHORAGES_CACHE)/fetched:
+	mkdir -p $(ANCHORAGES_CACHE)
+	uv run -q scripts/anchorages.py fetch $(ANCHORAGES_CACHE)
+	# GDAL won't write over a GeoJSON file, which a build stopped here would have left.
+	rm -f $(ANCHORAGES_CACHE)/dfo.geojson
+	ogr2ogr -f GeoJSON $(ANCHORAGES_CACHE)/dfo.geojson /vsizip/$(ANCHORAGES_CACHE)/dfo.gdb.zip/Pacific_Canada_Anchorages.gdb \
+	  -t_srs EPSG:4326
+	touch $@
+
+$(OUT)/anchorages.geojsons: $(ANCHORAGES_CACHE)/fetched scripts/anchorages.py $(REGION_SETTINGS)
+	mkdir -p $(OUT)
+	uv run -q scripts/anchorages.py build $(ANCHORAGES_CACHE) $@ --bbox=$(BBOX)
+
+# Each feature names its layer, the lanes' `areas` or `marks` or the anchorages' own, and a
+# point its own first zoom. The anchorages share the lanes' archive: they are drawn on the
+# same map and left out of the same image tiles (decisions/019).
+$(OUT)/routes.pmtiles: $(OUT)/routes.geojsons $(OUT)/anchorages.geojsons
 	tippecanoe -q --force -o $@ -Z6 -z12 -r1 --no-feature-limit --no-tile-size-limit \
-	  --attribution="NOAA; Fisheries and Oceans Canada" $<
+	  --attribution="NOAA; Fisheries and Oceans Canada" $^
 
 # The landmarks' icons, from Maki, as a sprite of their own (style/icons/).
 build/sprites/landmarks.png: $(wildcard style/icons/*.svg) scripts/sprite.ts

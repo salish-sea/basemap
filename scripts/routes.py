@@ -72,7 +72,9 @@ def fetch(out: str) -> None:
             if "error" in page:
                 raise SystemExit(f"{name}: {page['error']}")
             features += page["features"]
-            if not page.get("exceededTransferLimit"):
+            # More to fetch: ENC Direct says so at the top of a GeoJSON answer, and some ArcGIS
+            # servers under its `properties`, so both are read, as scripts/salmon.py does.
+            if not (page.get("properties") or {}).get("exceededTransferLimit", page.get("exceededTransferLimit")):
                 break
             offset = len(features)
         with open(f"{out}/{name}.geojson", "w", encoding="utf-8") as f:
