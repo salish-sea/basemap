@@ -51,9 +51,15 @@ SMALL = ("small craft", "seaplane")
 QUARTER_MILE = 463.3
 # Two drawings are of the same area when they share this much of the smaller one.
 SAME = 0.5
-# The zooms the names appear from: each anchorage's, then each of Canada's berths'.
+# The gap between two cells' pieces of one area that is closed, in degrees: about a metre.
+SEAM = 1e-5
+# A piece smaller than this, in square metres, is a sliver where two cells overlap, not an
+# anchorage: a ship swinging at anchor sweeps a hundred times as much.
+SLIVER = 5000
+# The zooms the names appear from in the tiles: each anchorage's, then each of Canada's
+# berths', at the archive's last zoom, from which the map draws them closer in.
 NAME_ZOOM = 11
-BERTH_ZOOM = 13
+BERTH_ZOOM = 12
 
 
 def fetch(out: str) -> None:
@@ -96,7 +102,7 @@ def label(name: str) -> str:
 
 def noaa(src: str, region) -> list[dict]:
     """The US charts' named anchorages within `region`, one each, at the largest scale drawn."""
-    drawings = []  # (band's scale, name, kind, geometry)
+    pieces: dict[tuple[int, str, str], list] = {}
     for scale, band in enumerate(BANDS):
         with open(f"{src}/noaa_{band}.geojson", encoding="utf-8") as f:
             for feature in json.load(f)["features"]:
@@ -107,7 +113,16 @@ def noaa(src: str, region) -> list[dict]:
                 geometry = shape(g).buffer(0).intersection(region)
                 if geometry.is_empty or geometry.area == 0:
                     continue
-                drawings.append((scale, (p.get("OBJNAM") or "").strip(), kind, geometry))
+                pieces.setdefault((scale, (p.get("OBJNAM") or "").strip(), kind), []).append(geometry)
+    # Pieces of one area that the charts cut at their cells' edges, joined, as the lanes' are;
+    # a hair's breadth either way closes the seams between cells.
+    drawings = []  # (band's scale, name, kind, geometry)
+    for (scale, name, kind), geometries in pieces.items():
+        union = unary_union([g.buffer(SEAM) for g in geometries]).buffer(-SEAM)
+        for polygon in getattr(union, "geoms", [union]):
+            mx, my = metres_per_degree(polygon.centroid.y) if not polygon.is_empty else (0, 0)
+            if polygon.area * mx * my >= SLIVER:
+                drawings.append((scale, name, kind, polygon))
     # Group the drawings of one area, across cells and scales.
     groups: list[list[tuple]] = []
     for drawing in sorted(drawings, key=lambda d: -d[0]):

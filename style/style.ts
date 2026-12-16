@@ -294,7 +294,9 @@ function ferryLayers(): { lines: LayerSpecification[]; labels: LayerSpecificatio
 // the bands between opposing lanes, aren't drawn: what reports name is the lanes. From
 // zoom 10 an arrow every few kilometres shows each lane's direction, and from 12 each
 // lane is named for it, as reports name them: "east of the northbound lane". The arrows
-// and names are text, turned to the lane on the map.
+// and names are text, turned to the lane on the map. The anchorages, where ships wait to
+// berth, are drawn with them, in the same colour, from zoom 9 and named from 11
+// (decisions/032).
 function routeLayers(): { areas: LayerSpecification[]; marks: LayerSpecification[] } {
   const kind = (...kinds: string[]) => ['in', ['get', 'kind'], ['literal', kinds]];
   const width = ['interpolate', ['linear'], ['zoom'], 8, 0.5, 12, 0.9];
@@ -309,6 +311,15 @@ function routeLayers(): { areas: LayerSpecification[]; marks: LayerSpecification
         id: 'route_precautionary', type: 'line', source: 'routes', 'source-layer': 'areas', minzoom: 8, filter: kind('precautionary') as never,
         paint: { 'line-color': ROUTE, 'line-width': width as never, 'line-opacity': 0.3, 'line-dasharray': [4, 3] },
       },
+      // Anchorages (decisions/032): tinted faintly, with an outline as thin as a lane's.
+      {
+        id: 'anchorage_areas', type: 'fill', source: 'routes', 'source-layer': 'anchorages', minzoom: 9,
+        paint: { 'fill-color': ROUTE, 'fill-opacity': 0.06 },
+      },
+      {
+        id: 'anchorage_outlines', type: 'line', source: 'routes', 'source-layer': 'anchorages', minzoom: 9,
+        paint: { 'line-color': ROUTE, 'line-width': width as never, 'line-opacity': 0.3 },
+      },
     ],
     marks: [
       {
@@ -320,6 +331,18 @@ function routeLayers(): { areas: LayerSpecification[]; marks: LayerSpecification
         id: 'route_names', type: 'symbol', source: 'routes', 'source-layer': 'marks', minzoom: 12, filter: kind('name') as never,
         layout: { ...text, 'text-field': ['get', 'name'], 'text-size': 10, 'text-letter-spacing': 0.04, 'text-optional': true } as never,
         paint: { 'text-color': ROUTE, 'text-halo-color': 'rgba(220,237,247,0.85)', 'text-halo-width': 1.2 },
+      },
+      // Each anchorage's name, as the chart or Canada's list gives it, and from closer in,
+      // each of Canada's berths' letter or number: "anchored at Cowichan Bay C".
+      {
+        id: 'anchorage_names', type: 'symbol', source: 'routes', 'source-layer': 'anchorage_names', minzoom: 11,
+        layout: { 'text-font': ['Noto Sans Regular'], 'text-field': ['get', 'name'], 'text-size': 10, 'text-letter-spacing': 0.04, 'text-max-width': 8 },
+        paint: { 'text-color': ROUTE, 'text-halo-color': 'rgba(220,237,247,0.85)', 'text-halo-width': 1.2 },
+      },
+      {
+        id: 'anchorage_berths', type: 'symbol', source: 'routes', 'source-layer': 'anchorage_berths', minzoom: 13,
+        layout: { 'text-font': ['Noto Sans Regular'], 'text-field': ['get', 'name'], 'text-size': 9 },
+        paint: { 'text-color': ROUTE, 'text-opacity': 0.7, 'text-halo-color': 'rgba(220,237,247,0.85)', 'text-halo-width': 1.2 },
       },
     ],
   };
