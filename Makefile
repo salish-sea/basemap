@@ -662,6 +662,8 @@ $(HABITAT_CACHE)/fetched:
 	      -select Year,Eelgrass_Observation,Institution_Code || exit 1; \
 	  done; \
 	done
+	# GDAL lists the layers as "Layer: <name> (<geometry>)"; if that changes, nothing is converted.
+	ls $(HABITAT_CACHE)/netforce-*.geojson > /dev/null
 	touch $@
 
 $(OUT)/habitat.geojsons: $(HABITAT_CACHE)/fetched scripts/habitat.py $(REGION_SETTINGS)
