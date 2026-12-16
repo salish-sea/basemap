@@ -41,8 +41,9 @@ const ARCHIVES: Record<string, string> = {
   elevation: 'Heights of the land and the seafloor, which the browser shades as the relief',
   marine: 'Names of bodies of water and points, and the Canada–US boundary at sea',
   landmarks: 'Landmarks, and the names of islets, peninsulas and parks, and the salmon runs',
-  routes: 'Shipping lanes and the other routes ships keep to',
+  routes: 'Shipping lanes and the other routes ships keep to, and the anchorages, hidden unless a page shows them',
   regions: 'The water regions, hidden unless a page shows them',
+  habitat: 'Kelp and eelgrass beds, hidden unless a page shows them',
   overview: 'The coarse map of the whole Northeast Pacific, shown zoomed out and past the coast',
   overview_elevation: "The coarse map's heights, for its relief",
 };
