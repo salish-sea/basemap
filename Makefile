@@ -88,8 +88,9 @@ MARITIME_BOUNDARIES := $(CACHE)/us_maritime_limits_and_boundaries.zip
 # labels, and the shipping lanes, which only the map people pan and zoom shows (decisions/019).
 IMAGE_ARCHIVES := $(OUT)/protomaps.pmtiles $(OUT)/osm.pmtiles $(OUT)/depth.pmtiles $(OUT)/elevation.pmtiles \
   $(OUT)/marine.pmtiles $(OVERVIEW_ARCHIVES)
-# And the water regions, which no tile draws (decisions/027).
-ARCHIVE_FILES := $(IMAGE_ARCHIVES) $(OUT)/landmarks.pmtiles $(OUT)/routes.pmtiles $(OUT)/regions.pmtiles
+# And the water regions, which no tile draws (decisions/027), and the kelp and eelgrass beds
+# (decisions/033), which no tile draws either.
+ARCHIVE_FILES := $(IMAGE_ARCHIVES) $(OUT)/landmarks.pmtiles $(OUT)/routes.pmtiles $(OUT)/regions.pmtiles $(OUT)/habitat.pmtiles
 archives: assets fonts build/sprites/landmarks.png $(ARCHIVE_FILES)
 images: $(OUT)/images/done
 # The names the map labels, as lists a site can search, the parks on the shore, and the ferry
@@ -643,6 +644,37 @@ $(OUT)/anchorages.geojsons: $(ANCHORAGES_CACHE)/fetched scripts/anchorages.py $(
 $(OUT)/routes.pmtiles: $(OUT)/routes.geojsons $(OUT)/anchorages.geojsons
 	tippecanoe -q --force -o $@ -Z6 -z12 -r1 --no-feature-limit --no-tile-size-limit \
 	  --attribution="NOAA; Fisheries and Oceans Canada" $^
+
+# Kelp and eelgrass beds (decisions/033), from Washington's and British Columbia's surveys,
+# fetched once into a folder named for the date, as the lanes are. NETForce's files are
+# geodatabases of several layers each; GDAL writes each layer as a GeoJSON file of its own,
+# after removing any a stopped build left, since it won't write over one.
+HABITAT_DATE := 261216
+HABITAT_CACHE := $(CACHE)/habitat-$(HABITAT_DATE)
+$(HABITAT_CACHE)/fetched:
+	mkdir -p $(HABITAT_CACHE)
+	uv run -q scripts/habitat.py fetch $(HABITAT_CACHE)
+	rm -f $(HABITAT_CACHE)/netforce-*.geojson
+	# GDAL lists a layer as "Layer: <name> (<geometry>)" or "1: <name> (<geometry>)"; each zip
+	# must give at least one, or the fetch fails rather than leave a region out.
+	for zip in $(HABITAT_CACHE)/netforce-*.zip; do \
+	  gdb=/vsizip/$$zip/$$(unzip -Z1 $$zip | sed -n 's|^\([^/]*\.gdb\)/.*|\1|p' | head -1); \
+	  for layer in $$(ogrinfo -q $$gdb | sed -n -e 's/^Layer: \([^ ]*\) .*/\1/p' -e 's/^[0-9][0-9]*: \([^ ]*\) .*/\1/p'); do \
+	    ogr2ogr -f GeoJSON $(HABITAT_CACHE)/$$(basename $$zip .zip)-$$layer.geojson $$gdb $$layer -t_srs EPSG:4326 \
+	      -select Year,Eelgrass_Observation,Institution_Code || exit 1; \
+	  done; \
+	  ls $(HABITAT_CACHE)/$$(basename $$zip .zip)-*.geojson > /dev/null || exit 1; \
+	done
+	touch $@
+
+$(OUT)/habitat.geojsons: $(HABITAT_CACHE)/fetched scripts/habitat.py $(REGION_SETTINGS)
+	mkdir -p $(OUT)
+	uv run -q scripts/habitat.py build $(HABITAT_CACHE) $@ --bbox=$(BBOX)
+
+# An archive of its own, which the image tiles don't read, as the regions' is.
+$(OUT)/habitat.pmtiles: $(OUT)/habitat.geojsons
+	tippecanoe -q --force -o $@ -Z6 -z12 --no-feature-limit --no-tile-size-limit \
+	  --attribution="Kelp Forest Monitoring Alliance (Samish Indian Nation, Northwest Straits Commission, Washington DNR); Washington DNR; Province of British Columbia; Fisheries and Oceans Canada" $<
 
 # The landmarks' icons, from Maki, as a sprite of their own (style/icons/).
 build/sprites/landmarks.png: $(wildcard style/icons/*.svg) scripts/sprite.ts

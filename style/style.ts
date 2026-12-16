@@ -21,7 +21,7 @@ export const ASSETS_COMMIT = '028c18f713baecad011301ff7a69acc39bcc2ae7';
 export const ASSETS_PATH = `assets/basemaps-assets-${ASSETS_COMMIT.slice(0, 12)}/`;
 
 /** The archives a build is made of, each one PMTiles file. */
-export const ARCHIVES = ['protomaps', 'osm', 'marine', 'depth', 'elevation', 'landmarks', 'routes', 'regions', 'overview', 'overview_elevation'] as const;
+export const ARCHIVES = ['protomaps', 'osm', 'marine', 'depth', 'elevation', 'landmarks', 'routes', 'regions', 'habitat', 'overview', 'overview_elevation'] as const;
 /** The zoomed-out map's archives, which only the coast has (decisions/012). */
 export const OVERVIEW_ARCHIVES: readonly Archive[] = ['overview', 'overview_elevation'];
 /** The area the zoomed-out map covers: 180–90°W, 15–70°N. A map that keeps within it never shows anything blank. */
@@ -492,6 +492,49 @@ function waterRegionLayers(): LayerSpecification[] {
   ] as LayerSpecification[];
 }
 
+/**
+ * The kelp and eelgrass beds' layers (decisions/033), hidden in the style: a site that
+ * offers them as one layer, "Habitat", sets all of these to visible.
+ */
+export const HABITAT_LAYERS = ['habitat_kelp', 'habitat_kelp_outline', 'habitat_eelgrass', 'habitat_eelgrass_outline', 'habitat_eelgrass_shore'] as const;
+const KELP = '#8c5a14';
+const EELGRASS = '#6f8a1a';
+
+// Kelp in brown and eelgrass in olive green, from zoom 9, under the lanes and anchorages.
+// A bed is tinted and outlined. Washington's eelgrass areas are only where eelgrass was
+// recorded at a monitoring site, not a bed's outline, so they are tinted more faintly and
+// not outlined: a hedge looks quieter than a plain mark. Eelgrass seen along the shore
+// from the air is a line.
+function habitatLayers(): LayerSpecification[] {
+  const hidden = { visibility: 'none' } as const;
+  const polygons = ['in', ['geometry-type'], ['literal', ['Polygon', 'MultiPolygon']]];
+  const bed = ['all', polygons, ['get', 'bed']];
+  const outline = ['interpolate', ['linear'], ['zoom'], 9, 0.5, 13, 1.2];
+  return [
+    {
+      id: HABITAT_LAYERS[0], type: 'fill', source: 'habitat', 'source-layer': 'kelp', minzoom: 9, layout: hidden,
+      paint: { 'fill-color': KELP, 'fill-opacity': 0.45 },
+    },
+    {
+      id: HABITAT_LAYERS[1], type: 'line', source: 'habitat', 'source-layer': 'kelp', minzoom: 9, layout: hidden,
+      paint: { 'line-color': KELP, 'line-width': outline, 'line-opacity': 0.8 },
+    },
+    {
+      id: HABITAT_LAYERS[2], type: 'fill', source: 'habitat', 'source-layer': 'eelgrass', minzoom: 9, layout: hidden, filter: polygons,
+      paint: { 'fill-color': EELGRASS, 'fill-opacity': ['case', ['get', 'bed'], 0.45, 0.3] },
+    },
+    {
+      id: HABITAT_LAYERS[3], type: 'line', source: 'habitat', 'source-layer': 'eelgrass', minzoom: 9, layout: hidden, filter: bed,
+      paint: { 'line-color': EELGRASS, 'line-width': outline, 'line-opacity': 0.8 },
+    },
+    {
+      id: HABITAT_LAYERS[4], type: 'line', source: 'habitat', 'source-layer': 'eelgrass', minzoom: 9, filter: ['in', ['geometry-type'], ['literal', ['LineString', 'MultiLineString']]],
+      layout: { ...hidden, 'line-cap': 'round' },
+      paint: { 'line-color': EELGRASS, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2, 13, 4], 'line-opacity': 0.75 },
+    },
+  ] as LayerSpecification[];
+}
+
 // Rivers are in the tiles from z9 and streams from z13, where Protomaps would wait
 // until z14 to draw them. They are drawn under lakes and the rivers OpenStreetMap maps
 // as areas, so they show on land and not as a line down the middle of the Fraser.
@@ -556,7 +599,7 @@ export function basemapStyle({ base, archives = {}, assets = `https://tiles.sali
       continue;
     }
     if (layer.id === 'water_river' || layer.id === 'water_stream') continue;
-    if (layer.id === 'roads_tunnels_other_casing') out.push(...(relief ? reliefLayers(reliefStrength, overview) : []), ...depth.isobaths, ...routes.areas, ...ferries.lines);
+    if (layer.id === 'roads_tunnels_other_casing') out.push(...(relief ? reliefLayers(reliefStrength, overview) : []), ...depth.isobaths, ...habitatLayers(), ...routes.areas, ...ferries.lines);
     if (layer.id === 'boundaries_country') out.push(...marine.boundary);
     if (layer.id === 'pois') {
       out.push(pois(layer), parkLabels(layer), landmarkLayer());
@@ -655,6 +698,11 @@ export function basemapStyle({ base, archives = {}, assets = `https://tiles.sali
       type: 'vector', url: url('regions'),
       attribution: 'Water regions: USGS GNIS, Natural Resources Canada, NOAA, Province of British Columbia',
     },
+    // Shown in the map's credits only while its layers are (decisions/033).
+    habitat: {
+      type: 'vector', url: url('habitat'),
+      attribution: 'Kelp and eelgrass: Kelp Forest Monitoring Alliance (Samish Indian Nation, Northwest Straits Commission, Washington DNR), Washington DNR, Province of British Columbia, Fisheries and Oceans Canada',
+    },
   };
   if (relief) sources.elevation = { type: 'raster-dem', url: url('elevation'), tileSize: 512, encoding: 'terrarium' };
   if (overview) {
@@ -677,12 +725,13 @@ export function basemapStyle({ base, archives = {}, assets = `https://tiles.sali
  * without the landmarks' source and sprite, which only those layers use, so that a change
  * to the landmarks doesn't draw the tiles again. The shipping lanes are left out too, so
  * that preview cards and small maps stay about the sightings (decisions/019), and so are the
- * water regions, which only a page that asks for them draws (decisions/027).
+ * water regions and the kelp and eelgrass beds, which only a page that asks for them draws
+ * (decisions/027, 033).
  */
 export function imageStyle(options: Options): StyleSpecification {
   const style = basemapStyle(options);
-  const { landmarks: _, routes: __, regions: ___, ...sources } = style.sources;
+  const { landmarks: _, routes: __, regions: ___, habitat: ____, ...sources } = style.sources;
   const sprite = Array.isArray(style.sprite) ? style.sprite.find((s) => s.id === 'default')!.url : style.sprite;
-  const drawn = (layer: LayerSpecification) => layer.type !== 'symbol' && !('source' in layer && (layer.source === 'routes' || layer.source === 'regions'));
+  const drawn = (layer: LayerSpecification) => layer.type !== 'symbol' && !('source' in layer && ['routes', 'regions', 'habitat'].includes(layer.source));
   return { ...style, sprite, sources, layers: style.layers.filter(drawn) };
 }
