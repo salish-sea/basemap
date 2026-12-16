@@ -655,15 +655,16 @@ $(HABITAT_CACHE)/fetched:
 	mkdir -p $(HABITAT_CACHE)
 	uv run -q scripts/habitat.py fetch $(HABITAT_CACHE)
 	rm -f $(HABITAT_CACHE)/netforce-*.geojson
+	# GDAL lists a layer as "Layer: <name> (<geometry>)" or "1: <name> (<geometry>)"; each zip
+	# must give at least one, or the fetch fails rather than leave a region out.
 	for zip in $(HABITAT_CACHE)/netforce-*.zip; do \
 	  gdb=/vsizip/$$zip/$$(unzip -Z1 $$zip | sed -n 's|^\([^/]*\.gdb\)/.*|\1|p' | head -1); \
-	  for layer in $$(ogrinfo -q $$gdb | sed -n 's/^Layer: \([^ ]*\).*/\1/p'); do \
+	  for layer in $$(ogrinfo -q $$gdb | sed -n -e 's/^Layer: \([^ ]*\) .*/\1/p' -e 's/^[0-9][0-9]*: \([^ ]*\) .*/\1/p'); do \
 	    ogr2ogr -f GeoJSON $(HABITAT_CACHE)/$$(basename $$zip .zip)-$$layer.geojson $$gdb $$layer -t_srs EPSG:4326 \
 	      -select Year,Eelgrass_Observation,Institution_Code || exit 1; \
 	  done; \
+	  ls $(HABITAT_CACHE)/$$(basename $$zip .zip)-*.geojson > /dev/null || exit 1; \
 	done
-	# GDAL lists the layers as "Layer: <name> (<geometry>)"; if that changes, nothing is converted.
-	ls $(HABITAT_CACHE)/netforce-*.geojson > /dev/null
 	touch $@
 
 $(OUT)/habitat.geojsons: $(HABITAT_CACHE)/fetched scripts/habitat.py $(REGION_SETTINGS)
