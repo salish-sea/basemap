@@ -627,6 +627,8 @@ ANCHORAGES_CACHE := $(CACHE)/anchorages-$(ANCHORAGES_DATE)
 $(ANCHORAGES_CACHE)/fetched:
 	mkdir -p $(ANCHORAGES_CACHE)
 	uv run -q scripts/anchorages.py fetch $(ANCHORAGES_CACHE)
+	# GDAL won't write over a GeoJSON file, which a build stopped here would have left.
+	rm -f $(ANCHORAGES_CACHE)/dfo.geojson
 	ogr2ogr -f GeoJSON $(ANCHORAGES_CACHE)/dfo.geojson /vsizip/$(ANCHORAGES_CACHE)/dfo.gdb.zip/Pacific_Canada_Anchorages.gdb \
 	  -t_srs EPSG:4326
 	touch $@
