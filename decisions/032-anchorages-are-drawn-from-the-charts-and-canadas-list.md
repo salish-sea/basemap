@@ -1,6 +1,6 @@
 # 032 — Anchorages are drawn from the US charts and Canada's list of commercial anchorages, with the lanes
 
-**Status:** proposed: the strength it is drawn at waits on Peter's choice · **Decided:** 2026-12-15 · **Follows:** SalishSea.io's `salish-3zok.33`
+**Status:** accepted · **Decided:** 2026-12-15, by Peter · **Follows:** SalishSea.io's `salish-3zok.33`
 
 ## Context
 
@@ -16,11 +16,11 @@ Open sources, each opened and counted on 2026-12-15:
 
 ## Decision
 
-**The map draws each anchorage where tankers and cargo ships anchor, from zoom 9, in the lanes' raspberry, and names it from zoom 11** ([scripts/anchorages.py](../scripts/anchorages.py), [style/style.ts](../style/style.ts), `routeLayers`):
+**The style holds each anchorage where tankers and cargo ships anchor, hidden, for a site to show as a layer people switch on; shown, it is drawn from zoom 9 in the lanes' raspberry and named from zoom 11** ([scripts/anchorages.py](../scripts/anchorages.py), [style/style.ts](../style/style.ts), `routeLayers`):
 
 - **In US waters, the charts' named anchorage areas,** from ENC Direct, as the lanes come from it. A chart cell's pieces of one area are joined, and the copies of an area at each scale are matched by where they lie, not by name, since the harbour chart calls both of Bellingham Bay's areas "Bellingham Bay Anchorages"; the largest scale's drawing is kept. The name drops the river or bay it is prefixed with ("Columbia River, Rice Island Anchorage" is labelled "Rice Island Anchorage"). Unnamed areas, and those the charts class as for small craft or seaplanes, are left out: they are where boats anchor, not ships. A piece under 5,000 m² is a sliver where two cells overlap, and is dropped.
 - **In Canadian waters, the commercial anchorages list,** each berth drawn as a circle of its swing radius, which is the water a ship anchored there can sweep, and the circles of one anchorage joined, so that the outline reads as one anchorage, as a chart's area does. Three berths with no radius in the list (Royal Roads's, Qlawdzeet and Kitimat) are drawn at a quarter of a nautical mile, 463 m, the radius most of the list's berths have, and marked `estimated`. From zoom 13 each berth's letter or number is written at its centre, "C" in Cowichan Bay, since that is how a ship's place is given.
-- **Tinted faintly and outlined as thinly as a lane** (`fill-opacity` 0.06, outline at 30% opacity): of three strengths drawn side by side, a dotted outline alone disappeared against the depth bands at zoom 10, and a stronger tint and outline made English Bay's twenty berths the boldest thing on the water. **Peter to choose.**
+- **Hidden until switched on, and then plain to see** (Peter): the style sets the layers, listed as `ANCHORAGE_LAYERS`, to `visibility: none`, as it does the water regions ([027](027-every-water-name-has-a-region-and-the-regions-cover-the-water.md)), and SalishSea.io offers them among its reference layers, off by default. A person who switches them on is looking for them, so they are tinted at 12% and outlined at 60%, the strongest of three strengths drawn side by side. A dotted outline alone disappeared against the depth bands at zoom 10, and a faint tint (6%, outlined at 30%) suited a layer always on, which this isn't.
 - **The names give way** to depth labels and water names, as the lanes' do, so that sightings and the names people place them by stay clearest.
 
 **The anchorages share the lanes' archive, `routes`,** as the layers `anchorages`, `anchorage_names` and `anchorage_berths`, so they are left out of the image tiles with the lanes ([019](019-shipping-lanes-are-drawn-from-the-charts.md)): the image tiles' style is unchanged, and no tile is drawn again. They are fetched into a folder of their own, named for the date (the Makefile's `ANCHORAGES_DATE`), so the lanes aren't fetched again for them, nor they for the lanes.

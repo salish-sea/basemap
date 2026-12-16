@@ -4,7 +4,7 @@ What changed in each version of the basemap, for someone using it, newest first.
 
 ## Unreleased
 
-- Anchorages are drawn where tankers and cargo ships wait, faintly tinted from zoom 9 in the shipping lanes' colour and named from zoom 11: in US waters the charts' anchorage areas, and in Canadian waters each berth of Fisheries and Oceans Canada's commercial anchorages as the circle a ship at anchor there swings through, joined into one area per anchorage, with the berth's letter or number from zoom 13. They are in `routes.pmtiles`, as the layers `anchorages`, `anchorage_names` and `anchorage_berths`, and are left out of the image tiles, as the lanes are ([decision 032](decisions/032-anchorages-are-drawn-from-the-charts-and-canadas-list.md)).
+- Anchorages where tankers and cargo ships wait are in the style, hidden, for a site to offer as a layer to switch on: set the layers `anchorage_areas`, `anchorage_outlines`, `anchorage_names` and `anchorage_berths` to visible. Shown, they are tinted from zoom 9 in the shipping lanes' colour and named from zoom 11: in US waters the charts' anchorage areas, and in Canadian waters each berth of Fisheries and Oceans Canada's commercial anchorages as the circle a ship at anchor there swings through, joined into one area per anchorage, with the berth's letter or number from zoom 13. They are in `routes.pmtiles`, as the layers `anchorages`, `anchorage_names` and `anchorage_berths`, and are left out of the image tiles, as the lanes are ([decision 032](decisions/032-anchorages-are-drawn-from-the-charts-and-canadas-list.md)).
 
 ## 2026.12.2 — 2026-12-03
 
