@@ -112,8 +112,10 @@ def noaa(src: str, region) -> list[dict]:
                 kind = (p.get("CATACH") or "").strip()
                 if not g or any(word in kind for word in SMALL):
                     continue
-                geometry = shape(g).buffer(0).intersection(region)
-                if geometry.is_empty or geometry.area == 0:
+                # Clipped to the region only at the end, so that an anchorage the region's edge
+                # cuts small isn't taken for a sliver.
+                geometry = shape(g).buffer(0)
+                if geometry.is_empty or geometry.area == 0 or not geometry.intersects(region):
                     continue
                 pieces.setdefault((scale, (p.get("OBJNAM") or "").strip(), kind), []).append(geometry)
     # Pieces of one area that the charts cut at their cells' edges, joined, as the lanes' are;
@@ -146,7 +148,9 @@ def noaa(src: str, region) -> list[dict]:
             continue
         name = label((own or names)[0])
         largest = max(d[0] for d in group)
-        geometry = unary_union([d[3] for d in group if d[0] == largest])
+        geometry = unary_union([d[3] for d in group if d[0] == largest]).intersection(region)
+        if geometry.is_empty:
+            continue
         said = " ".join([d[2] for d in group] + names).lower()
         kind = "explosives" if "explosive" in said else "emergency" if "emergency" in said else "general"
         out.append({"name": name, "kind": kind, "source": "noaa", "geometry": geometry})
@@ -175,8 +179,6 @@ def dfo(src: str, region) -> tuple[list[dict], list[dict]]:
     for feature in features:
         p = feature["properties"]
         lon, lat = feature["geometry"]["coordinates"][:2]
-        if not region.contains(Point(lon, lat)):
-            continue
         name = re.sub(r"\s+", " ", p["Anchorage_name"]).strip()
         # "Cowichan Bay Anchorage C" is berth C of Cowichan Bay Anchorage; "Kitimat Anchorage" has one.
         words = name.split(" ")
@@ -188,11 +190,18 @@ def dfo(src: str, region) -> tuple[list[dict], list[dict]]:
             radius, estimated = float(p["Swing_Radius__m_"]), False
         except (TypeError, ValueError):
             radius, estimated = QUARTER_MILE, True
-        anchorages.setdefault(anchorage, []).append(circle(lon, lat, radius))
+        # A berth whose circle reaches into the region is drawn, clipped to it; its letter only
+        # if its centre is in the region too.
+        swing = circle(lon, lat, radius)
+        if not swing.intersects(region):
+            continue
+        anchorages.setdefault(anchorage, []).append(swing)
+        if not region.contains(Point(lon, lat)):
+            continue
         berths.append({"name": words[-1] if numbered else "", "anchorage": anchorage, "radius": round(radius),
                        "estimated": estimated, "depth": number(p.get("Depth__m_")), "length": number(p.get("LOA__m_")),
                        "geometry": Point(lon, lat)})
-    areas = [{"name": name, "kind": "general", "source": "dfo", "geometry": unary_union(circles)}
+    areas = [{"name": name, "kind": "general", "source": "dfo", "geometry": unary_union(circles).intersection(region)}
              for name, circles in anchorages.items()]
     return areas, berths
 
