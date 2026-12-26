@@ -4,6 +4,8 @@ What changed in each version of the basemap, for someone using it, newest first.
 
 ## Unreleased
 
+- The gazetteers' list holds Duwamish Head, at West Seattle, which sighting reports name. GNIS calls it a cliff, a class the lists don't read, so it is kept by hand in `places-added.json`, as Double Bluff is.
+
 ## 2026.12.3 — 2026-12-16
 
 [Index page](https://tiles.salishsea.io/2026.12.3/index.html) · [Changes](https://github.com/salish-sea/basemap/compare/2026.12.2...2026.12.3)

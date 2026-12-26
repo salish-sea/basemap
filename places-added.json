@@ -22,6 +22,10 @@
       "why": "Peter, 2026-12-02: 6 staff-points reports name it; GNIS calls it a cliff, a class the lists don't read"
     },
     {
+      "name": "Duwamish Head", "kind": "point", "at": [-122.38735, 47.59538], "id": "GNIS 1504603",
+      "why": "Peter, 2026-12-26: 11 Maplify reports name it, and SalishSea.io's place finder couldn't read them; GNIS calls it a cliff, a class the lists don't read"
+    },
+    {
       "name": "Fox Spit", "kind": "point", "at": [-122.505, 48.09601], "id": "by hand",
       "why": "Peter, 2026-12-02: 7 staff-points reports name it, and no government source does; on Whidbey's shore just east of Baby Island"
     },
