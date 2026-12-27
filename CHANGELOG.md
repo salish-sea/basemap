@@ -5,6 +5,7 @@ What changed in each version of the basemap, for someone using it, newest first.
 ## Unreleased
 
 - Headlands that the gazetteers call cliffs are labelled on the map and listed, as points are. GNIS files Duwamish Head, Foulweather Bluff and Devils Head as cliffs, a class the basemap didn't read, so they were missing although sighting reports name them. A cliff is kept only if it is on the sea, and appears from zoom 10 to 13 by how much open water lies off it, by the same rules as a point. That adds 123 names along the coast, 32 of them to the gazetteers' list, as kind `point`. Double Bluff, kept by hand until now, is one of them, and its zoom in the list is now 11 rather than 13. Scatchet Head, which the map labels only from zoom 13, is added to the list by hand ([decision 006](decisions/006-marine-names-and-the-boundary-come-from-government-gazetteers.md)).
+- The image tiles and the comparison page are drawn with MapLibre 6.23. The image tiles look the same. On a map, some names along lines, such as ferry routes and roads, sit in different places than with MapLibre 6.19, and a few give way to others.
 
 ## 2026.12.3 — 2026-12-16
 

@@ -97,12 +97,18 @@ async function drawBlock(z: number, x0: number, y0: number, wanted: string[]): P
   const left = ((SIZE - n * TILE) / 2) * SCALE;
   const out = document.createElement('canvas');
   out.width = out.height = TILE * SCALE;
-  const context = out.getContext('2d')!;
+  // Read back for every tile, below, so kept in ordinary memory rather than on the graphics card.
+  const context = out.getContext('2d', { willReadFrequently: true })!;
   const drawn: Drawn[] = [];
   for (const key of wanted) {
     const [x, y] = key.split(',').map(Number);
     context.clearRect(0, 0, out.width, out.height);
     context.drawImage(canvas, left + (x - x0) * TILE * SCALE, left + (y - y0) * TILE * SCALE, TILE * SCALE, TILE * SCALE, 0, 0, TILE * SCALE, TILE * SCALE);
+    // The style's background covers the whole tile, so one that is wholly clear at its middle was
+    // not copied, and is refused rather than saved empty. Playwright 1.66.1's Chromium, on the
+    // graphics card, does that to every tile from two minutes into a run, without an error the
+    // page could catch (#80). (A sound tile has some pixels three-quarters opaque along edges.)
+    if (context.getImageData(out.width / 2, out.height / 2, 1, 1).data[3] === 0) throw new Error(`block ${z}/${x0}/${y0}: tile ${key} is empty`);
     const blob = await new Promise<Blob>((done, fail) => out.toBlob((b) => (b ? done(b) : fail(new Error('no image'))), 'image/webp', 0.85));
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let binary = '';
