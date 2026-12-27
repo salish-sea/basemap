@@ -161,7 +161,9 @@ def land_cells(polygons, water, out_shape, transform):
     narrower than THIN cells touches is decided on its own, if it is water and would separate
     the water around it: its eight neighbours that are water fall into two or more groups that
     don't touch each other. Such a cell becomes land unless the shapes, drawn FINE times finer,
-    leave water running across it from one group to another. A gap in a spit becomes land; a
+    leave water running across it from one group to another. All the water drawn finely counts,
+    in a neighbour that is land too, since a narrow channel may clip such a cell's corner on its
+    way; only the undecided cells' is left out. A gap in a spit becomes land; a
     lagoon's mouth, a pass between two shapes or a channel like Malibu Rapids stays water
     wherever the drawn land leaves water through it; and an islet or the side of a spit gains
     nothing, since a cell there separates nothing. Every candidate is counted as land until it
@@ -202,8 +204,6 @@ def land_cells(polygons, water, out_shape, transform):
     candidates = int(pending.sum())
     # 2. Each candidate, decided on the land drawn finely in its part's window.
     added = 0
-    centre_block = np.zeros((3 * FINE, 3 * FINE), bool)
-    centre_block[FINE:2 * FINE, FINE:2 * FINE] = True
     for r0, c0, r1, c1, touched in windows:
         # The shapes in the window, clipped to it: rasterio reads every vertex in Python.
         near = [g for g in shapely.clip_by_rect(grid[tree.query(shapely.box(c0, r0, c1, r1))], c0, r0, c1, r1) if not g.is_empty]
@@ -223,13 +223,17 @@ def land_cells(polygons, water, out_shape, transform):
             open_ = water[r - 1:r + 2, c - 1:c + 2] & ~land[r - 1:r + 2, c - 1:c + 2] & ~pending[r - 1:r + 2, c - 1:c + 2]
             ring = open_.copy()
             ring[1, 1] = False
-            if ndimage.label(ring, structure=EIGHT)[1] < 2:
+            groups, n = ndimage.label(ring, structure=EIGHT)
+            if n < 2:
                 continue  # it separates nothing
-            fine = np.repeat(np.repeat(open_, FINE, axis=0), FINE, axis=1) & ~fine_land[(i - 1) * FINE:(i + 2) * FINE, (j - 1) * FINE:(j + 2) * FINE]
-            without, _ = ndimage.label(fine & ~centre_block, structure=EIGHT)
-            with_, _ = ndimage.label(fine, structure=EIGHT)
-            # Does the water across the cell join two pieces that are apart without it?
-            pairs = np.unique(np.stack([with_[without > 0], without[without > 0]]), axis=1)
+            # All the water drawn finely, but for the undecided cells'.
+            fine = ~fine_land[(i - 1) * FINE:(i + 2) * FINE, (j - 1) * FINE:(j + 2) * FINE]
+            fine &= ~np.repeat(np.repeat(pending[r - 1:r + 2, c - 1:c + 2], FINE, axis=0), FINE, axis=1)
+            pieces, _ = ndimage.label(fine, structure=EIGHT)
+            groups = np.repeat(np.repeat(groups, FINE, axis=0), FINE, axis=1)
+            # Does one piece of that water reach two of the groups?
+            both = (pieces > 0) & (groups > 0)
+            pairs = np.unique(np.stack([pieces[both], groups[both]]), axis=1)
             joins = pairs.shape[1] > len(np.unique(pairs[0]))
             if not joins:
                 land[r, c] = True
