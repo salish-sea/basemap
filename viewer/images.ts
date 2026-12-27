@@ -99,6 +99,7 @@ async function drawBlock(z: number, x0: number, y0: number, wanted: string[]): P
   out.width = out.height = TILE * SCALE;
   // Read back for every tile, below, so kept in ordinary memory rather than on the graphics card.
   const context = out.getContext('2d', { willReadFrequently: true })!;
+  context.fillStyle = map.getPaintProperty('background', 'background-color') as string;
   const drawn: Drawn[] = [];
   for (const key of wanted) {
     const [x, y] = key.split(',').map(Number);
@@ -107,8 +108,13 @@ async function drawBlock(z: number, x0: number, y0: number, wanted: string[]): P
     // The style's background covers the whole tile, so one that is wholly clear at its middle was
     // not copied, and is refused rather than saved empty. Playwright 1.66.1's Chromium, on the
     // graphics card, does that to every tile from two minutes into a run, without an error the
-    // page could catch (#80). (A sound tile has some pixels three-quarters opaque along edges.)
+    // page could catch (#80).
     if (context.getImageData(out.width / 2, out.height / 2, 1, 1).data[3] === 0) throw new Error(`block ${z}/${x0}/${y0}: tile ${key} is empty`);
+    // MapLibre 6.23 leaves pixels along the shore three-quarters opaque, which would show as a dark
+    // line on a dark page or in a JPEG, so the style's background colour goes in behind them.
+    context.globalCompositeOperation = 'destination-over';
+    context.fillRect(0, 0, out.width, out.height);
+    context.globalCompositeOperation = 'source-over';
     const blob = await new Promise<Blob>((done, fail) => out.toBlob((b) => (b ? done(b) : fail(new Error('no image'))), 'image/webp', 0.85));
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let binary = '';
