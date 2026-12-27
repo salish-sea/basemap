@@ -4,7 +4,7 @@ What changed in each version of the basemap, for someone using it, newest first.
 
 ## Unreleased
 
-- The gazetteers' list holds Duwamish Head, at West Seattle, which sighting reports name. GNIS calls it a cliff, a class the lists don't read, so it is kept by hand in `places-added.json`, as Double Bluff is.
+- Headlands that the gazetteers call cliffs are labelled on the map and listed, as points are. GNIS files Duwamish Head, Foulweather Bluff and Devils Head as cliffs, a class the basemap didn't read, so they were missing although sighting reports name them. A cliff is kept only if it is on the sea, and appears from zoom 10 to 13 by how much open water lies off it, by the same rules as a point. That adds 123 names along the coast, 32 of them to the gazetteers' list, as kind `point`. Double Bluff, kept by hand until now, is one of them, and its zoom in the list is now 11 rather than 13. Scatchet Head, which the map labels only from zoom 13, is added to the list by hand ([decision 006](decisions/006-marine-names-and-the-boundary-come-from-government-gazetteers.md)).
 
 ## 2026.12.3 — 2026-12-16
 

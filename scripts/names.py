@@ -4,7 +4,7 @@
 # ///
 """Choose the marine names to label, and when and how each is drawn.
 
-Reads the names of bays, straits, channels, passages and points from the USGS's
+Reads the names of bays, straits, channels, passages, points and cliffs from the USGS's
 Geographic Names Information System (GNIS) for the US side and from the Canadian
 Geographical Names Database (CGNDB) for the Canadian side, and writes them as GeoJSON
 points, one per line, for tippecanoe (decisions/006).
@@ -18,7 +18,7 @@ depth grid is used to judge the rest:
   appears from the zoom at which it fits inside the water there, but no earlier than
   the generic part of the name allows (a strait before a channel, a channel before a
   cove).
-- A point of land is kept only if it is on the sea, and is given an earlier zoom the
+- A point of land, or a cliff, is kept only if it is on the sea, and is given an earlier zoom the
   more open water lies off it, so that headlands on the big straits appear before
   points inside coves.
 
@@ -48,9 +48,11 @@ from scipy import ndimage
 # Kinds of feature kept from each source. GNIS files straits, sounds, inlets and
 # passages as bays; CGNDB groups them by its concise codes.
 GNIS_WATER = {"Bay", "Channel", "Gut"}
-GNIS_POINT = {"Cape"}
+# Both sources file some headlands as cliffs: Duwamish Head, Double Bluff and Foulweather
+# Bluff are cliffs in GNIS. Those inland are dropped with the points that aren't on the sea.
+GNIS_POINT = {"Cape", "Cliff"}
 CGN_WATER = {"BAY", "CHAN"}
-CGN_POINT = {"CAPE"}
+CGN_POINT = {"CAPE", "CLF"}
 # CGNDB lists peninsulas under capes; they are land, not points on the water.
 CGN_POINT_EXCLUDE = {"Peninsula"}
 
