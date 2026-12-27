@@ -86,8 +86,7 @@ def spits():
     it and a narrow mouth, and a jetty that is a polygon on its own must stop the water from
     crossing them; an islet must gain no cell; two thin islands must keep the pass between them
     open; and a bay whose mouth a thin point of the same shore nearly closes, as at Malibu
-    Rapids, must still reach the sea. A slanting channel through a wall must stay open where it
-    clips the corner of a cell that is land."""
+    Rapids, must still reach the sea."""
     W, S, E, N = -123.50, 48.10, -123.30, 48.17
     cols, rows = round((E - W) / DX), round((N - S) / DY)
     T = from_bounds(W, S, E, N, cols, rows)
@@ -143,19 +142,30 @@ def spits():
         assert lab[west_end] > 0 and lab[west_end] == lab[east_end], problem
     assert old[cell(-123.395, 48.157)], "the test's bay should reach the sea by the centres alone"
     assert sea[cell(-123.395, 48.157)], "the bay was cut off from the sea"
-    # In cells: a wall 1.1 cells thick between two bays, cut by a slanting channel half a cell wide.
-    # Where it goes from one row of cells to the next, the channel clips the corner of a cell
-    # whose centre is on land, as the channel between Thetis and Penelakut Islands does.
-    wall = box(0, 5.2, 20, 6.3)
-    channel = LineString([(3.1, 2.2), (15.1, 8.3)]).buffer(0.25, cap_style="flat")
-    for land, cut in ((wall, False), (wall.difference(channel), True)):
-        clipped = ~land_cells(list(getattr(land, "geoms", [land])), np.ones((12, 20), bool), (12, 20), rasterio.Affine.identity())
-        lab, _ = ndimage.label(clipped, structure=EIGHT)
-        assert (lab[1, 1] == lab[10, 1]) == cut, "a channel that clips a land cell's corner was shut" if cut else "water crosses the wall"
+    clipped_corners()
     # Land that reaches beyond the grid, as when --bbox is smaller than the land, is passed over.
     beyond = thin((E + 0.01, 48.12), (E + 0.03, 48.13))
     assert not land_cells([beyond], water, (rows, cols), T).any(), "land beyond the grid made cells land"
     print("thin land: ok")
+
+
+def clipped_corners():
+    """land_cells where the way across clips a cell that is land, in cells on a grid of 12 by 20:
+    a slanting channel half a cell wide, cut through a wall, must stay open, as the one between
+    Thetis and Penelakut Islands does (#78). Two whole walls must stay shut although water beside
+    them runs through such a cell: one with a bump on it, and one beside a cell that the depth
+    grid has dry."""
+    ends = box(0, 0, 2, 12).union(box(18, 0, 20, 12))
+    channel = LineString([(3.1, 2.2), (15.1, 8.3)]).buffer(0.25, cap_style="flat")
+    dry = np.ones((12, 20), bool)
+    dry[5, 8] = False
+    for name, land, water, is_open in (
+            ("the slanting channel", box(0, 5.2, 20, 6.3).difference(channel), np.ones((12, 20), bool), True),
+            ("the wall with a bump", ends.union(box(1, 6.52, 19, 7.3)).union(box(8.2, 6.2, 8.8, 6.6)), np.ones((12, 20), bool), False),
+            ("the wall beside a dry cell", ends.union(box(1, 5.55, 19, 5.9)).difference(box(8, 5, 9, 7)), dry, False)):
+        shut = land_cells(list(getattr(land, "geoms", [land])), water, (12, 20), rasterio.Affine.identity())
+        lab, _ = ndimage.label(water & ~shut, structure=EIGHT)
+        assert (lab[1, 10] == lab[10, 10]) == is_open, f"{name} was shut" if is_open else f"water crosses {name}"
 
 
 R = 30  # the window around a pass, in cells: about 2.8 km each way

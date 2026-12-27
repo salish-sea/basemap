@@ -152,6 +152,17 @@ THIN = 1.5
 # How much finer than a cell the land is drawn to decide a cell beside a thin part: about 18 m.
 FINE = 5
 EIGHT = np.ones((3, 3), bool)
+SIDES = ndimage.generate_binary_structure(2, 1)
+
+
+def joined_across(fine, cells, groups, structure):
+    """Whether water runs across the middle one of 3 by 3 cells, from one of the groups its
+    neighbours fall into to another. `fine` is the water drawn FINE times finer, `cells` the cells
+    whose water counts, and `structure` how that water joins: at corners too, or only side to side."""
+    pieces, _ = ndimage.label(fine & np.kron(cells, np.ones((FINE, FINE), bool)), structure=structure)
+    across = np.unique(pieces[FINE:2 * FINE, FINE:2 * FINE])
+    groups = np.kron(groups, np.ones((FINE, FINE), int))
+    return any(len(np.unique(groups[(pieces == k) & (groups > 0)])) > 1 for k in across if k)
 
 
 def land_cells(polygons, water, out_shape, transform):
@@ -161,9 +172,10 @@ def land_cells(polygons, water, out_shape, transform):
     narrower than THIN cells touches is decided on its own, if it is water and would separate
     the water around it: its eight neighbours that are water fall into two or more groups that
     don't touch each other. Such a cell becomes land unless the shapes, drawn FINE times finer,
-    leave water running across it from one group to another. All the water drawn finely counts,
-    in a neighbour that is land too, since a narrow channel may clip such a cell's corner on its
-    way; only the undecided cells' is left out. A gap in a spit becomes land; a
+    leave water running across it from one group to another. That water may run through the
+    neighbours that are water, or clip the corner of one that is land, as a narrow channel does
+    on its way across; but there it must join side to side, since a spit drawn finely can be one
+    pixel wide and let water past at a corner. A gap in a spit becomes land; a
     lagoon's mouth, a pass between two shapes or a channel like Malibu Rapids stays water
     wherever the drawn land leaves water through it; and an islet or the side of a spit gains
     nothing, since a cell there separates nothing. Every candidate is counted as land until it
@@ -226,15 +238,9 @@ def land_cells(polygons, water, out_shape, transform):
             groups, n = ndimage.label(ring, structure=EIGHT)
             if n < 2:
                 continue  # it separates nothing
-            # All the water drawn finely, but for the undecided cells'.
             fine = ~fine_land[(i - 1) * FINE:(i + 2) * FINE, (j - 1) * FINE:(j + 2) * FINE]
-            fine &= ~np.repeat(np.repeat(pending[r - 1:r + 2, c - 1:c + 2], FINE, axis=0), FINE, axis=1)
-            pieces, _ = ndimage.label(fine, structure=EIGHT)
-            groups = np.repeat(np.repeat(groups, FINE, axis=0), FINE, axis=1)
-            # Does one piece of that water reach two of the groups?
-            both = (pieces > 0) & (groups > 0)
-            pairs = np.unique(np.stack([pieces[both], groups[both]]), axis=1)
-            joins = pairs.shape[1] > len(np.unique(pairs[0]))
+            wet = water[r - 1:r + 2, c - 1:c + 2] & ~pending[r - 1:r + 2, c - 1:c + 2]
+            joins = joined_across(fine, open_, groups, EIGHT) or joined_across(fine, wet, groups, SIDES)
             if not joins:
                 land[r, c] = True
                 added += 1
