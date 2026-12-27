@@ -24,16 +24,16 @@ RUN curl -sSfL https://github.com/felt/tippecanoe/archive/refs/tags/${TIPPECANOE
 
 # Node 26 ships without corepack, so the node stage installs pnpm with npm, at the version
 # package.json's packageManager names; the build machine copies node and pnpm, not npm.
-FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS node
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS node
 COPY package.json /tmp/
 RUN npm install -g "$(node -p 'require("/tmp/package.json").packageManager')"
-FROM ghcr.io/astral-sh/uv:0.13.0@sha256:cdc6093146eb3ff6a40107b38f008b789e050e77ad87865e381d9917da55a168 AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 # --- the build machine ---------------------------------------------------------
 # The full image, because NOAA's grids are NetCDF, which the small one can't read.
 FROM ghcr.io/osgeo/gdal:ubuntu-full-3.13.4@sha256:6bd883215351afb34f7169ff6b322f87459f751e38740c7060164f1cbcb4db93
 ARG PMTILES_VERSION=1.31.2
-ARG AWSCLI_VERSION=2.37.12
+ARG AWSCLI_VERSION=2.44.8
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl git libarchive-tools libsqlite3-0 make unzip zlib1g \
  && rm -rf /var/lib/apt/lists/*
