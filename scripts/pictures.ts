@@ -47,6 +47,8 @@ const VIEWS: View[] = [
   { file: 'lanes.webp', at: '10.6/48.37/-123.13', size: [1000, 700], needs: [-123.45, 48.22, -122.8, 48.52] },
   // The dark map over the same waters as the overview (decisions/035).
   { file: 'dark.webp', at: '9.4/48.56/-123.05', size: [1000, 467], needs: [-123.6, 48.3, -122.5, 48.8], map: 'dark' },
+  // Lane and channel buoys off south Whidbey (decisions/034).
+  { file: 'buoys.webp', at: '11/47.93/-122.47', size: [1000, 700], needs: [-122.65, 47.84, -122.29, 48.02] },
   // The whole range, which at z5.15 fills the picture.
   { file: 'coast.webp', at: '5.15/46.22/-128.0', size: [810, 1370], needs: [-136.0, 36.0, -120.0, 54.8] },
 ];

@@ -51,6 +51,8 @@ export interface Palette {
   /** The landmarks' names and icons (decisions/015), and the icons' edge. */
   landmark: string;
   landmarkEdge: string;
+  /** The buoys' outlines (decisions/034); their own colours are the charts', the same on both maps. */
+  buoyEdge: string;
   /** The rivers' salmon runs (decisions/020). */
   salmon: string;
   kelp: string;
@@ -72,7 +74,7 @@ function light(): Palette {
     isobath: '#7aa3c2', seaHalo: '220,237,247', landHalo: '255,255,255',
     ferry: '#5d7282', drying: '#e3e1cf', river: '#86b4d8', inlandWater: '#c9e1f1',
     route: '#c2185b', boundary: '#8f959b', regionLine: '#1f3a5f', park: '#e4eadb',
-    landmark: '#3f4f63', landmarkEdge: '#fff', salmon: '#3f6f8c', kelp: '#8c5a14', eelgrass: '#6f8a1a',
+    landmark: '#3f4f63', landmarkEdge: '#fff', buoyEdge: '#33414f', salmon: '#3f6f8c', kelp: '#8c5a14', eelgrass: '#6f8a1a',
     reliefShadow: '#000000', reliefHighlight: '#ffffff',
   };
 }
@@ -116,7 +118,7 @@ function dark(): Palette {
     ferry: '#8b9dab', drying: '#3b3a2f', river: '#3f7095', inlandWater: '#335a75',
     lake: { fill: '#1e303d', label: '#7f9aab' },
     route: '#f0709f', boundary: '#6f757c', regionLine: '#a9c4e0', park: '#18221b',
-    landmark: '#c3ccd6', landmarkEdge: '#16191c', salmon: '#86bcd9', kelp: '#c98f3c', eelgrass: '#a5bf4a',
+    landmark: '#c3ccd6', landmarkEdge: '#16191c', buoyEdge: '#d5dde5', salmon: '#86bcd9', kelp: '#c98f3c', eelgrass: '#a5bf4a',
     reliefShadow: '#000000', reliefHighlight: 'rgba(160,190,215,0.6)',
   };
 }

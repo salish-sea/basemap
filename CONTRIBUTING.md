@@ -84,6 +84,13 @@ scripts/release.sh 2026.10.2    # once the publish has finished: announce the ve
 
 Move `PROTOMAPS_BUILD` in the [Makefile](Makefile) to the newest daily build at [build.protomaps.com](https://build.protomaps.com/), in its own commit. Protomaps keeps only about a week of builds, so an older pin can't be extracted again ([decision 022](decisions/022-the-protomaps-build-is-moved-forward-before-each-version.md)).
 
+Move `BUOYS_DATE` to today's date as well, so that the charts' buoys are fetched again, and list what changed since the last fetch ([decision 034](decisions/034-the-charts-buoys-are-drawn-because-reports-name-them.md)):
+
+```sh
+make cache/buoys-270115/fetched
+uv run scripts/buoys.py compare ~/basemap-data/cache/buoys-261227 cache/buoys-270115
+```
+
 ### Building the whole coast
 
 `builder/run.sh` builds the Docker image from this checkout and runs it in the background, with `~/basemap-data` (or `$BASEMAP_DATA`) at `/data`, where the source grids are kept between builds and the build is written.

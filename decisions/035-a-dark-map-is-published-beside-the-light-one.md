@@ -20,7 +20,7 @@ It is for that, and not for keeping night vision on a boat, which wants red ligh
 
 **Lakes, ponds and canals are dimmed** to a little above the land. At the sea's brightness they were what the eye went to first, and no sighting is on one. Rivers stay lit, because salmon runs are why they are on the map. OpenStreetMap maps Seattle's ship canal, from Salmon Bay to the Fremont Cut, as a river, but it is fresh water held up by the Ballard Locks, so the style dims it by its id and the lit water stops at the locks. Below zoom 11 the tiles join it to other rivers, and a sliver of it stays lit.
 
-**The icons are Protomaps' dark ones,** and the landmarks' own drawn pale with a dark edge ([010](010-fonts-and-icons-are-served-with-the-tiles.md), [015](015-landmarks-are-what-the-charts-mark-and-tall-towers.md)).
+**The icons are Protomaps' dark ones,** and the landmarks' own drawn pale with a dark edge. The buoys keep the charts' colours, which are what reports name them by, with a pale outline in place of the dark one, without which a green can all but vanished on dark water ([010](010-fonts-and-icons-are-served-with-the-tiles.md), [015](015-landmarks-are-what-the-charts-mark-and-tall-towers.md), [034](034-the-charts-buoys-are-drawn-because-reports-name-them.md)).
 
 **The image tiles stay light.** The dark style names the same ones in its metadata. They are for preview cards, which are seen on other people's pages, and a dark set would mean drawing and storing all of them a second time.
 
