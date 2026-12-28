@@ -43,6 +43,8 @@ const VIEWS: View[] = [
   { file: 'salmon.webp', at: '10.6/48.30/-122.42', size: [1000, 700], needs: [-122.7, 48.15, -122.2, 48.45] },
   // Haro Strait's two-way route and the lanes off Victoria, with their arrows (decisions/019).
   { file: 'lanes.webp', at: '10.6/48.37/-123.13', size: [1000, 700], needs: [-123.45, 48.22, -122.8, 48.52] },
+  // Lane and channel buoys off south Whidbey (decisions/034).
+  { file: 'buoys.webp', at: '11/47.93/-122.47', size: [1000, 700], needs: [-122.65, 47.84, -122.29, 48.02] },
   // The whole range, which at z5.15 fills the picture.
   { file: 'coast.webp', at: '5.15/46.22/-128.0', size: [810, 1370], needs: [-136.0, 36.0, -120.0, 54.8] },
 ];
