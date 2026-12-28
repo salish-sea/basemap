@@ -380,7 +380,7 @@ function buoyLayer(): LayerSpecification {
         'junction_red', 'landmarks:buoy-junction-red', 'landmarks:buoy-junction-green'],
       'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.72, 12, ['case', harbour, 0.85, 1]],
       'icon-allow-overlap': true,
-      'text-field': ['step', ['zoom'], painted(false, false, false), 11, painted(true, false, false), 13, painted(true, true, false), 14, painted(true, true, true)],
+      'text-field': ['step', ['zoom'], painted(false, false, false), 11, painted(true, false, false), 12, painted(true, true, false), 14, painted(true, true, true)],
       'text-font': ['Noto Sans Medium'],
       'text-size': ['case', ['==', ['get', 'kind'], 'lane'], 11, 10],
       'text-anchor': 'left',

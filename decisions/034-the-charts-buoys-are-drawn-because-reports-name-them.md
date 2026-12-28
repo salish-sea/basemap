@@ -19,7 +19,7 @@ NOAA's electronic charts, through [ENC Direct](https://encdirect.noaa.gov/), hol
 | Buoys | Count | Drawn as | From zoom | What is painted on it, from |
 |---|---|---|---|---|
 | Shipping lane | 20 | yellow pillar | 9 | 11 ("SE") |
-| Channel, on a coastal chart | 91 | red cone, green can | 10 | 13 ("1") |
+| Channel, on a coastal chart | 91 | red cone, green can | 10 | 12 ("1") |
 | Channel, on a harbour's chart alone | 65 | the same, smaller | 13 | 14 |
 
 - **Shapes, never discs.** SalishSea.io draws a sighting as a coloured disc with a white edge, and its colours for porpoises, sea lions and seals are close to a buoy's green, red and yellow. So each buoy has a chart's shape and a dark edge, and is about the size of a sighting or smaller. The shape also tells red from green for someone who can't see the difference. A buoy where two channels meet is banded in both colours. Peter chose the middle of three sizes, tried on the map beside made-up sightings.
