@@ -138,33 +138,42 @@ def label(kind: str, name: str) -> str:
 def join(drawn: list[dict]) -> list[dict]:
     """One buoy for each group of a buoy's copies, placed, named and coloured as at the
     largest scale. `drawn` has each copy's `band`, `cell`, `name`, `kind` and `at`."""
-    scale = {band: i for i, band in enumerate(BANDS)}
     buoys: list[dict] = []
     # The largest scale first, so that a buoy's place is settled before its copies are met.
-    for copy in sorted(drawn, key=lambda d: -scale[d["band"]]):
-        nearest = None
-        for buoy in buoys:
-            apart = metres(buoy["at"], copy["at"])
-            alike = bool(copy["name"]) and copy["name"] == buoy["name"]
-            if (copy["band"], copy["cell"]) in buoy["cells"]:
-                # One chart draws a buoy once, so this is another, even of the same name.
-                same = False
-            elif copy["band"] in buoy["bands"]:
-                # Two charts of one scale overlap at their edges, and each draws the buoy there.
-                same = alike and copy["kind"] == buoy["kind"] and apart <= NEAR
-            else:
-                same = copy["kind"] == buoy["kind"] and apart <= (SAME_NAME if alike else NEAR)
-            # A copy named alike before one that is only near.
-            if same and (nearest is None or (not alike, apart) < nearest[0]):
-                nearest = ((not alike, apart), buoy)
-        if nearest:
-            nearest[1]["bands"].append(copy["band"])
-            nearest[1]["cells"].append((copy["band"], copy["cell"]))
-            nearest[1]["name"] = nearest[1]["name"] or copy["name"]
-        else:
-            buoys.append({"kind": copy["kind"], "name": copy["name"], "at": copy["at"],
-                          "bands": [copy["band"]], "cells": [(copy["band"], copy["cell"])]})
+    for band in reversed(BANDS):
+        copies = [copy for copy in drawn if copy["band"] == band]
+        # Those that name their buoy first, so that an unnamed neighbour doesn't take its place.
+        unplaced = [copy for copy in copies if not place(copy, buoys, by_name=True)]
+        for copy in unplaced:
+            if not place(copy, buoys, by_name=False):
+                buoys.append({"kind": copy["kind"], "name": copy["name"], "at": copy["at"],
+                              "bands": [band], "cells": [(band, copy["cell"])]})
     return buoys
+
+
+def place(copy: dict, buoys: list[dict], by_name: bool) -> bool:
+    """Adds a copy to the nearest buoy it is of, one it names before one it is only near, or
+    with `by_name` only one it names; False if there is none."""
+    nearest = None
+    for buoy in buoys:
+        apart = metres(buoy["at"], copy["at"])
+        alike = bool(copy["name"]) and copy["name"] == buoy["name"]
+        # One chart draws a buoy once, so another on it is another buoy, even of the same name.
+        if copy["kind"] != buoy["kind"] or (copy["band"], copy["cell"]) in buoy["cells"]:
+            continue
+        if copy["band"] in buoy["bands"]:
+            # Two charts of one scale overlap at their edges, and each draws the buoy there.
+            same = alike and apart <= NEAR
+        else:
+            same = apart <= SAME_NAME if alike else not by_name and apart <= NEAR
+        if same and (nearest is None or (not alike, apart) < nearest[0]):
+            nearest = ((not alike, apart), buoy)
+    if nearest is None:
+        return False
+    nearest[1]["bands"].append(copy["band"])
+    nearest[1]["cells"].append((copy["band"], copy["cell"]))
+    nearest[1]["name"] = nearest[1]["name"] or copy["name"]
+    return True
 
 
 def read(src: str) -> list[dict]:
@@ -234,7 +243,7 @@ def compare(old: str, new: str) -> None:
             print("gone   ", describe(buoy))
     for buoy, match in matches:
         moved = metres(match["at"], buoy["at"])
-        if match["kind"] != buoy["kind"] or match["name"] != buoy["name"] or moved > 20:
+        if match["kind"] != buoy["kind"] or match["name"] != buoy["name"] or moved > 20 or min_zoom(match) != min_zoom(buoy):
             print("changed", describe(buoy), "is now", describe(match), f"({moved:.0f} m away)")
     for buoy in left:
         print("new    ", describe(buoy))
@@ -242,7 +251,7 @@ def compare(old: str, new: str) -> None:
 
 
 def describe(buoy: dict) -> str:
-    return f"{buoy['name'] or 'unnamed'} ({buoy['kind']}) at {buoy['at'][1]:.4f}, {buoy['at'][0]:.4f}"
+    return f"{buoy['name'] or 'unnamed'} ({buoy['kind']}, from zoom {min_zoom(buoy)}) at {buoy['at'][1]:.4f}, {buoy['at'][0]:.4f}"
 
 
 def selftest() -> None:
@@ -266,6 +275,8 @@ def selftest() -> None:
     assert joined(copy("harbour", "Point Buoy 1", 0), copy("harbour", "Point Buoy 1", 5, cell="B")) == [("Point Buoy 1", 2)]
     # But two of one name on one chart are two buoys.
     assert len(joined(copy("harbour", "Entrance Buoy", 0), copy("harbour", "Entrance Buoy", 50))) == 2
+    # An unnamed buoy beside a named one, on the smaller scale's chart too, takes nothing from it.
+    assert joined(copy("harbour", "Point Buoy 1", 0), copy("coastal", "", 50), copy("coastal", "Point Buoy 1", 0)) == [("Point Buoy 1", 2), ("", 1)]
     # An unnamed copy near a named buoy is that buoy, unless it is the other colour.
     assert joined(copy("harbour", "", 0), copy("coastal", "Point Buoy 1", 30)) == [("Point Buoy 1", 2)]
     assert len(joined(copy("harbour", "", 0, "red"), copy("coastal", "Point Buoy 1", 30))) == 2
