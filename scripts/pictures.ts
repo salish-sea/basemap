@@ -31,6 +31,8 @@ interface View {
   /** In CSS pixels; the picture is drawn at twice that, for high-density screens. */
   size: [number, number];
   sightings?: boolean;
+  /** Which of the comparison page's maps to draw: by default, `ours`. */
+  map?: 'ours' | 'dark';
   /** The area the view shows, west, south, east, north, which the region must cover. */
   needs: [number, number, number, number];
 }
@@ -43,6 +45,8 @@ const VIEWS: View[] = [
   { file: 'salmon.webp', at: '10.6/48.30/-122.42', size: [1000, 700], needs: [-122.7, 48.15, -122.2, 48.45] },
   // Haro Strait's two-way route and the lanes off Victoria, with their arrows (decisions/019).
   { file: 'lanes.webp', at: '10.6/48.37/-123.13', size: [1000, 700], needs: [-123.45, 48.22, -122.8, 48.52] },
+  // The dark map over the same waters as the overview (decisions/035).
+  { file: 'dark.webp', at: '9.4/48.56/-123.05', size: [1000, 467], needs: [-123.6, 48.3, -122.5, 48.8], map: 'dark' },
   // The whole range, which at z5.15 fills the picture.
   { file: 'coast.webp', at: '5.15/46.22/-128.0', size: [810, 1370], needs: [-136.0, 36.0, -120.0, 54.8] },
 ];
@@ -67,7 +71,7 @@ try {
       continue;
     }
     const page = await browser.newPage({ viewport: { width: view.size[0], height: view.size[1] }, deviceScaleFactor: 2 });
-    const query = new URLSearchParams({ ...(version ? {} : { base: `/${region}/` }), picture: '', sightings: view.sightings ? 'on' : 'off' });
+    const query = new URLSearchParams({ ...(version ? {} : { base: `/${region}/` }), picture: '', left: view.map ?? 'ours', sightings: view.sightings ? 'on' : 'off' });
     await page.goto(`${origin}?${query}#${view.at}`);
     // Waits until every tile in view is drawn: `idle` fires once nothing is loading or
     // fading, and a repaint makes sure it fires even if the map is idle already.

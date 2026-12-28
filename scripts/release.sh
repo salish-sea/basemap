@@ -34,7 +34,13 @@ notes="$changes
 This version's index page shows its map and every name it labels, and links every file, its image tiles, place lists and archives among them: $base/index.html
 
 - Style: $base/style.json
-- Comparison page, the map beside the same map without its relief: $base/viewer/index.html"
+"
+# Versions since the dark map (decisions/035) have a second style.
+if [[ "$(curl -s -o /dev/null -w '%{http_code}' "$base/style-dark.json")" == 200 ]]; then
+  notes+="- Dark style, for the evening: $base/style-dark.json
+"
+fi
+notes+="- Comparison page, the map beside the same map without its relief: $base/viewer/index.html"
 if [[ -n "$previous" ]]; then
   notes+="
 

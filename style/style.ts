@@ -1,13 +1,15 @@
-// The basemap's MapLibre style: Protomaps' light flavour for land, roads and names, with
-// our depth bands, isobaths and relief worked in around it.
+// The basemap's MapLibre style: Protomaps' layers for land, roads and names, with our depth
+// bands, isobaths and relief worked in around them, in the light or the dark map's colours
+// (palette.ts).
 //
 // Order, bottom to top: the sea's colour, depth bands, land, inland water, relief,
 // isobaths, shipping lanes, ferry routes, roads, boundaries, labels. Land is drawn over the bands, so the coastline is
 // OpenStreetMap's and not the depth grid's zero, whose vertical datum differs between
 // sources (decision 073).
 
-import { layers, namedFlavor, type Flavor } from '@protomaps/basemaps';
+import { layers } from '@protomaps/basemaps';
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import { PALETTES, type Palette, type Theme } from './palette.ts';
 
 /** How much of the relief shows by default: enough to give the seafloor shape, not so much that it competes with the depth tints. */
 export const DEFAULT_RELIEF_STRENGTH = 0.25;
@@ -38,7 +40,9 @@ export interface Options {
   /** Where the labels' fonts are, ending in a slash, if not in `assets`: Protomaps' fonts, the
    * depth labels' serif (decisions/017) and Work Sans (decisions/029), together. A style that draws the depth labels needs it. */
   glyphs?: string;
-  /** The landmarks' own sprite (decisions/015), without its extension: by default `/sprites/landmarks`, from build/ while developing; a published version names it on tiles.salishsea.io. */
+  /** Whether to draw the map for day or for evening (decisions/035): by default, `light`. */
+  theme?: Theme;
+  /** The landmarks' own sprite for the theme (decisions/015), without its extension: by default `/sprites/landmarks` or `/sprites/landmarks-dark`, from build/ while developing; a published version names it on tiles.salishsea.io. */
   landmarkIcons?: string;
   /** The URL of any archive that is somewhere else, as a published version's are: each is stored once under a name made from its contents, and shared by every version that uses it (decisions/007). */
   archives?: Partial<Record<Archive, string>>;
@@ -50,55 +54,10 @@ export interface Options {
   reliefStrength?: number;
 }
 
-/** Depth in metres (positive down) where each band starts, and its tint: darker is deeper. The last band runs to the seafloor's lowest point. */
-export const DEPTH_TINTS: [number, string][] = [
-  [0, '#dcedf7'], [5, '#d8ebf6'], [10, '#d3e8f5'], [20, '#cde5f3'], [30, '#c8e2f1'],
-  [50, '#c3deeb'], [75, '#bcd9e8'], [100, '#b5d4e5'], [150, '#aecfe2'], [200, '#a6c9de'],
-  [300, '#9fc3da'], [500, '#97bcd6'], [1000, '#8fb4d1'], [2000, '#86abcb'],
-];
-
 /** Isobaths that are labelled, and the zoom from which each appears. */
 const ISOBATH_MINZOOM: [number, number][] = [
   [10, 11], [20, 10], [50, 9], [100, 8], [200, 7], [500, 6], [1000, 5], [2000, 5],
 ];
-
-const SEA_LABEL = '#3d6d8f';
-/** Ferry routes: slate rather than blue, so they don't read as isobaths (decisions/005). */
-const FERRY = '#5d7282';
-
-/** Ground that dries at low tide: mud, sand and rock between the tides (decisions/004). */
-const DRYING = '#e3e1cf';
-const ISOBATH_LINE = '#7aa3c2';
-/**
- * Rivers and streams: a clear blue, so a salmon river reads at least as plainly as the
- * highway beside it. Protomaps draws them in its water colour, which here is the
- * shallowest depth tint and vanishes against the land.
- */
-const RIVER = '#86b4d8';
-/**
- * Lakes and the rivers OpenStreetMap maps as areas, zoomed out: a step bluer than the
- * shallowest sea, so the Fraser reads as plainly as its narrower tributaries. By z12 it
- * fades to the sea's tint, because there a river is wide enough to read anyway, and the
- * straight line where OpenStreetMap's area for it stops, across its mouth, and marina
- * basins on the sea would otherwise show as edges.
- */
-const INLAND_WATER = '#c9e1f1';
-/**
- * Shipping lanes and the other routes ships keep to (decisions/019): a deep raspberry, near
- * the charts' magenta, but far enough from SalishSea.io's sightings' colours, which include
- * a pink and a violet, that a lane doesn't read as a kind of whale.
- */
-const ROUTE = '#c2185b';
-/** The international boundary at sea: grey, like Protomaps' boundary on land (decisions/006). */
-const BOUNDARY = '#8f959b';
-
-const flavor: Flavor = {
-  ...namedFlavor('light'),
-  background: DEPTH_TINTS[5][1],
-  water: DEPTH_TINTS[0][1],
-  earth: '#f4f2ec',
-  ocean_label: SEA_LABEL,
-};
 
 // Kinds of Protomaps water polygon that are the sea. They are left out, so the depth
 // bands beneath show through; lakes, rivers and docks are still drawn.
@@ -112,7 +71,6 @@ const MARINE_KINDS = ['ocean', 'bay', 'strait', 'sound', 'fjord', 'reef'];
 // own outlines, trimmed to the land by scripts/parks.py: many of Protomaps' reach out over the
 // sea, as Flores Island Provincial Park's does over Cow Bay (decisions/026). Piers are kept,
 // as part of the shoreline (decisions/003).
-const PARK = '#e4eadb';
 
 // Of Protomaps' points of interest, only the kinds that help someone place a sighting from
 // shore or a boat: where people watch from, what they can see or set out from, and, at the
@@ -173,9 +131,9 @@ function isLandCover(id: string): boolean {
 }
 
 /** A band's tint, from its `depth`: the expression the region's bands and the zoomed-out ones share. */
-function bandTint(): unknown[] {
+function bandTint({ depths }: Palette): unknown[] {
   const tint: unknown[] = ['step', ['get', 'depth']];
-  DEPTH_TINTS.forEach(([depth, colour], i) => {
+  depths.forEach(([depth, colour], i) => {
     if (i === 0) tint.push(colour);
     else tint.push(depth, colour);
   });
@@ -189,16 +147,17 @@ function bandTint(): unknown[] {
  * Inside, its bands show only below zoom 5, where the region's own start. The two never
  * overlap, so nothing is drawn twice.
  */
-function overviewLayers(): LayerSpecification[] {
+function overviewLayers(palette: Palette): LayerSpecification[] {
+  const tint = bandTint(palette) as never;
   return [
-    { id: 'overview_bands', type: 'fill', source: 'overview', 'source-layer': 'bands', paint: { 'fill-color': bandTint() as never, 'fill-antialias': false } },
-    { id: 'overview_bands_zoomed_out', type: 'fill', source: 'overview', 'source-layer': 'bands_zoomed_out', maxzoom: OVERVIEW_UNTIL, paint: { 'fill-color': bandTint() as never, 'fill-antialias': false } },
-    { id: 'overview_land', type: 'fill', source: 'overview', 'source-layer': 'land', paint: { 'fill-color': flavor.earth, 'fill-antialias': false } },
+    { id: 'overview_bands', type: 'fill', source: 'overview', 'source-layer': 'bands', paint: { 'fill-color': tint, 'fill-antialias': false } },
+    { id: 'overview_bands_zoomed_out', type: 'fill', source: 'overview', 'source-layer': 'bands_zoomed_out', maxzoom: OVERVIEW_UNTIL, paint: { 'fill-color': tint, 'fill-antialias': false } },
+    { id: 'overview_land', type: 'fill', source: 'overview', 'source-layer': 'land', paint: { 'fill-color': palette.flavor.earth, 'fill-antialias': false } },
   ];
 }
 
-function depthLayers(): { bands: LayerSpecification[]; isobaths: LayerSpecification[]; labels: LayerSpecification[] } {
-  const tint = bandTint();
+function depthLayers(palette: Palette): { bands: LayerSpecification[]; isobaths: LayerSpecification[]; labels: LayerSpecification[] } {
+  const tint = bandTint(palette);
 
   // One line layer and one label layer per zoom at which isobaths appear. Zoom is set
   // with each layer's `minzoom` rather than inside a filter, which not every renderer
@@ -216,7 +175,7 @@ function depthLayers(): { bands: LayerSpecification[]; isobaths: LayerSpecificat
       id: `isobaths_z${zoom}`, type: 'line', source: 'depth', 'source-layer': 'isobaths',
       minzoom: zoom, filter: filter as never,
       paint: {
-        'line-color': ISOBATH_LINE,
+        'line-color': palette.isobath,
         'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.4, 12, 0.8, 15, 1.2],
         'line-opacity': 0.7,
       },
@@ -235,7 +194,7 @@ function depthLayers(): { bands: LayerSpecification[]; isobaths: LayerSpecificat
         'text-size': 10,
         'text-max-angle': 30,
       },
-      paint: { 'text-color': SEA_LABEL, 'text-halo-color': 'rgba(220,237,247,0.8)', 'text-halo-width': 1.2 },
+      paint: { 'text-color': palette.seaLabel, 'text-halo-color': `rgba(${palette.seaHalo},0.8)`, 'text-halo-width': 1.2 },
     });
   }
 
@@ -247,7 +206,7 @@ function depthLayers(): { bands: LayerSpecification[]; isobaths: LayerSpecificat
       paint: { 'fill-color': tint as never, 'fill-antialias': false },
     }, {
       id: 'drying', type: 'fill', source: 'depth', 'source-layer': 'drying',
-      paint: { 'fill-color': DRYING, 'fill-antialias': false },
+      paint: { 'fill-color': palette.drying, 'fill-antialias': false },
     }],
     isobaths,
     labels,
@@ -259,9 +218,9 @@ function depthLayers(): { bands: LayerSpecification[]; isobaths: LayerSpecificat
 // named from z11. Up to z12, routes that share a channel are drawn as one line
 // (`ferries`); from z13, each route as mapped (`ferry_routes`), which also carries the
 // names (decisions/005).
-function ferryLayers(): { lines: LayerSpecification[]; labels: LayerSpecification[] } {
+function ferryLayers(palette: Palette): { lines: LayerSpecification[]; labels: LayerSpecification[] } {
   const paint = {
-    'line-color': FERRY,
+    'line-color': palette.ferry,
     'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.8, 11, 1.1, 15, 1.6],
     'line-dasharray': [4, 3],
     'line-opacity': 0.85,
@@ -283,7 +242,7 @@ function ferryLayers(): { lines: LayerSpecification[]; labels: LayerSpecificatio
         'text-max-angle': 25,
         'text-offset': [0, -0.7],
       },
-      paint: { 'text-color': FERRY, 'text-halo-color': 'rgba(220,237,247,0.85)', 'text-halo-width': 1.2 },
+      paint: { 'text-color': palette.ferry, 'text-halo-color': `rgba(${palette.seaHalo},0.85)`, 'text-halo-width': 1.2 },
     }],
   };
 }
@@ -303,7 +262,7 @@ export const ANCHORAGE_LAYERS = ['anchorage_areas', 'anchorage_outlines', 'ancho
 // and names are text, turned to the lane on the map. The anchorages, where ships wait to
 // berth, are in the same colour, from zoom 9 and named from 11, hidden until a site shows
 // them (decisions/032).
-function routeLayers(): { areas: LayerSpecification[]; marks: LayerSpecification[] } {
+function routeLayers(palette: Palette): { areas: LayerSpecification[]; marks: LayerSpecification[] } {
   const kind = (...kinds: string[]) => ['in', ['get', 'kind'], ['literal', kinds]];
   const width = ['interpolate', ['linear'], ['zoom'], 8, 0.5, 12, 0.9];
   const text = { 'text-font': ['Noto Sans Regular'], 'text-rotate': ['get', 'rotate'], 'text-rotation-alignment': 'map', 'text-pitch-alignment': 'map' };
@@ -311,45 +270,45 @@ function routeLayers(): { areas: LayerSpecification[]; marks: LayerSpecification
     areas: [
       {
         id: 'route_lanes', type: 'line', source: 'routes', 'source-layer': 'areas', minzoom: 8, filter: kind('lane', 'two_way') as never,
-        paint: { 'line-color': ROUTE, 'line-width': width as never, 'line-opacity': 0.3 },
+        paint: { 'line-color': palette.route, 'line-width': width as never, 'line-opacity': 0.3 },
       },
       {
         id: 'route_precautionary', type: 'line', source: 'routes', 'source-layer': 'areas', minzoom: 8, filter: kind('precautionary') as never,
-        paint: { 'line-color': ROUTE, 'line-width': width as never, 'line-opacity': 0.3, 'line-dasharray': [4, 3] },
+        paint: { 'line-color': palette.route, 'line-width': width as never, 'line-opacity': 0.3, 'line-dasharray': [4, 3] },
       },
       // Anchorages (decisions/032): hidden until a site shows them, and then plain to see,
       // tinted and outlined more strongly than the lanes.
       {
         id: ANCHORAGE_LAYERS[0], type: 'fill', source: 'routes', 'source-layer': 'anchorages', minzoom: 9, layout: { visibility: 'none' },
-        paint: { 'fill-color': ROUTE, 'fill-opacity': 0.12 },
+        paint: { 'fill-color': palette.route, 'fill-opacity': 0.12 },
       },
       {
         id: ANCHORAGE_LAYERS[1], type: 'line', source: 'routes', 'source-layer': 'anchorages', minzoom: 9, layout: { visibility: 'none' },
-        paint: { 'line-color': ROUTE, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.8, 12, 1.4] as never, 'line-opacity': 0.6 },
+        paint: { 'line-color': palette.route, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.8, 12, 1.4] as never, 'line-opacity': 0.6 },
       },
     ],
     marks: [
       {
         id: 'route_arrows', type: 'symbol', source: 'routes', 'source-layer': 'marks', minzoom: 10, filter: kind('arrow') as never,
         layout: { ...text, 'text-field': ['get', 'glyph'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 9, 16, 13, 30], 'text-padding': 0 } as never,
-        paint: { 'text-color': ROUTE, 'text-opacity': 0.5, 'text-halo-color': 'rgba(220,237,247,0.7)', 'text-halo-width': 1 },
+        paint: { 'text-color': palette.route, 'text-opacity': 0.5, 'text-halo-color': `rgba(${palette.seaHalo},0.7)`, 'text-halo-width': 1 },
       },
       {
         id: 'route_names', type: 'symbol', source: 'routes', 'source-layer': 'marks', minzoom: 12, filter: kind('name') as never,
         layout: { ...text, 'text-field': ['get', 'name'], 'text-size': 10, 'text-letter-spacing': 0.04, 'text-optional': true } as never,
-        paint: { 'text-color': ROUTE, 'text-halo-color': 'rgba(220,237,247,0.85)', 'text-halo-width': 1.2 },
+        paint: { 'text-color': palette.route, 'text-halo-color': `rgba(${palette.seaHalo},0.85)`, 'text-halo-width': 1.2 },
       },
       // Each anchorage's name, as the chart or Canada's list gives it, and from closer in,
       // each of Canada's berths' letter or number: "anchored at Cowichan Bay C".
       {
         id: ANCHORAGE_LAYERS[2], type: 'symbol', source: 'routes', 'source-layer': 'anchorage_names', minzoom: 11,
         layout: { visibility: 'none', 'text-font': ['Noto Sans Regular'], 'text-field': ['get', 'name'], 'text-size': 10, 'text-letter-spacing': 0.04, 'text-max-width': 8 },
-        paint: { 'text-color': ROUTE, 'text-halo-color': 'rgba(220,237,247,0.85)', 'text-halo-width': 1.2 },
+        paint: { 'text-color': palette.route, 'text-halo-color': `rgba(${palette.seaHalo},0.85)`, 'text-halo-width': 1.2 },
       },
       {
         id: ANCHORAGE_LAYERS[3], type: 'symbol', source: 'routes', 'source-layer': 'anchorage_berths', minzoom: 13,
         layout: { visibility: 'none', 'text-font': ['Noto Sans Regular'], 'text-field': ['get', 'name'], 'text-size': 9 },
-        paint: { 'text-color': ROUTE, 'text-opacity': 0.7, 'text-halo-color': 'rgba(220,237,247,0.85)', 'text-halo-width': 1.2 },
+        paint: { 'text-color': palette.route, 'text-opacity': 0.7, 'text-halo-color': `rgba(${palette.seaHalo},0.85)`, 'text-halo-width': 1.2 },
       },
     ],
   };
@@ -359,8 +318,7 @@ function routeLayers(): { areas: LayerSpecification[]; marks: LayerSpecification
 // lighthouses, radio and television towers, and whatever else the charts mark as conspicuous.
 // Each has its icon from the landmarks' own sprite; named ones are labelled under it from
 // zoom 11. They sit just above Protomaps' points of interest, so they win a place first.
-const LANDMARK_INK = '#3f4f63';
-function landmarkLayer(): LayerSpecification {
+function landmarkLayer(palette: Palette): LayerSpecification {
   return {
     id: 'landmarks', type: 'symbol', source: 'landmarks', 'source-layer': 'landmarks',
     layout: {
@@ -375,7 +333,7 @@ function landmarkLayer(): LayerSpecification {
       'text-optional': true,
       'symbol-sort-key': ['match', ['get', 'kind'], 'lighthouse', 0, 'tower', 1, 2],
     },
-    paint: { 'text-color': LANDMARK_INK, 'text-halo-color': 'rgba(255,255,255,0.9)', 'text-halo-width': 1.2 },
+    paint: { 'text-color': palette.landmark, 'text-halo-color': `rgba(${palette.landHalo},0.9)`, 'text-halo-width': 1.2 },
   };
 }
 
@@ -384,8 +342,7 @@ function landmarkLayer(): LayerSpecification {
 // from zoom 10 for the longest rivers to 12 for creeks. They suggest why resident killer
 // whales might be off a river's mouth in a given season. In the rivers' blue, small, and
 // placed before the towns' names.
-const SALMON_INK = '#3f6f8c';
-function salmonLayer(): LayerSpecification {
+function salmonLayer(palette: Palette): LayerSpecification {
   return {
     id: 'salmon_runs', type: 'symbol', source: 'landmarks', 'source-layer': 'salmon',
     filter: ['>=', ['zoom'], ['get', 'min_zoom']],
@@ -399,7 +356,7 @@ function salmonLayer(): LayerSpecification {
       'text-radial-offset': 0.6,
       'text-justify': 'auto',
     } as never,
-    paint: { 'text-color': SALMON_INK, 'text-halo-color': 'rgba(255,255,255,0.85)', 'text-halo-width': 1.2 },
+    paint: { 'text-color': palette.salmon, 'text-halo-color': `rgba(${palette.landHalo},0.85)`, 'text-halo-width': 1.2 },
   };
 }
 
@@ -422,8 +379,8 @@ function waterNameSize(zoom: number): number {
 // before towns, roads and points of interest, and after cities.
 const LEADING_WATER_ZOOM = 9;
 
-function marineLayers(): { boundary: LayerSpecification[]; labels: LayerSpecification[]; leading: LayerSpecification[] } {
-  const halo = { 'text-color': SEA_LABEL, 'text-halo-color': 'rgba(220,237,247,0.8)', 'text-halo-width': 1.2 };
+function marineLayers(palette: Palette): { boundary: LayerSpecification[]; labels: LayerSpecification[]; leading: LayerSpecification[] } {
+  const halo = { 'text-color': palette.seaLabel, 'text-halo-color': `rgba(${palette.seaHalo},0.8)`, 'text-halo-width': 1.2 };
   const points: LayerSpecification[] = POINT_NAME_ZOOMS.map((zoom) => ({
     id: `point_names_z${zoom}`, type: 'symbol', source: 'marine', 'source-layer': 'names', minzoom: zoom,
     filter: ['all', ['==', ['get', 'kind'], 'point'], ['==', ['get', 'minzoom'], zoom]],
@@ -462,7 +419,7 @@ function marineLayers(): { boundary: LayerSpecification[]; labels: LayerSpecific
     boundary: [{
       id: 'boundary_at_sea', type: 'line', source: 'marine', 'source-layer': 'boundary',
       paint: {
-        'line-color': BOUNDARY,
+        'line-color': palette.boundary,
         'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.9, 12, 1.5],
         // Dash and dot, the usual mark of an international boundary, and unlike the
         // ferry routes' plain dashes.
@@ -478,7 +435,7 @@ function marineLayers(): { boundary: LayerSpecification[]; labels: LayerSpecific
 // as SalishSea.io does to review them, by setting the two layers' visibility to 'visible'.
 // Above inland water, so a region's reach onto the shore shows too.
 export const WATER_REGION_LAYERS = ['water_regions_fill', 'water_regions_line'] as const;
-function waterRegionLayers(): LayerSpecification[] {
+function waterRegionLayers(palette: Palette): LayerSpecification[] {
   return [
     {
       id: WATER_REGION_LAYERS[0], type: 'fill', source: 'regions', 'source-layer': 'regions', layout: { visibility: 'none' },
@@ -487,7 +444,7 @@ function waterRegionLayers(): LayerSpecification[] {
     },
     {
       id: WATER_REGION_LAYERS[1], type: 'line', source: 'regions', 'source-layer': 'regions', layout: { visibility: 'none' },
-      paint: { 'line-color': '#1f3a5f', 'line-width': 0.7, 'line-opacity': 0.55 },
+      paint: { 'line-color': palette.regionLine, 'line-width': 0.7, 'line-opacity': 0.55 },
     },
   ] as LayerSpecification[];
 }
@@ -497,15 +454,13 @@ function waterRegionLayers(): LayerSpecification[] {
  * offers them as one layer, "Habitat", sets all of these to visible.
  */
 export const HABITAT_LAYERS = ['habitat_kelp', 'habitat_kelp_outline', 'habitat_eelgrass', 'habitat_eelgrass_outline', 'habitat_eelgrass_shore'] as const;
-const KELP = '#8c5a14';
-const EELGRASS = '#6f8a1a';
 
 // Kelp in brown and eelgrass in olive green, from zoom 9, under the lanes and anchorages.
 // A bed is tinted and outlined. Washington's eelgrass areas are only where eelgrass was
 // recorded at a monitoring site, not a bed's outline, so they are tinted more faintly and
 // not outlined: a hedge looks quieter than a plain mark. Eelgrass seen along the shore
 // from the air is a line.
-function habitatLayers(): LayerSpecification[] {
+function habitatLayers({ kelp, eelgrass }: Palette): LayerSpecification[] {
   const hidden = { visibility: 'none' } as const;
   const polygons = ['in', ['geometry-type'], ['literal', ['Polygon', 'MultiPolygon']]];
   const bed = ['all', polygons, ['get', 'bed']];
@@ -513,24 +468,24 @@ function habitatLayers(): LayerSpecification[] {
   return [
     {
       id: HABITAT_LAYERS[0], type: 'fill', source: 'habitat', 'source-layer': 'kelp', minzoom: 9, layout: hidden,
-      paint: { 'fill-color': KELP, 'fill-opacity': 0.45 },
+      paint: { 'fill-color': kelp, 'fill-opacity': 0.45 },
     },
     {
       id: HABITAT_LAYERS[1], type: 'line', source: 'habitat', 'source-layer': 'kelp', minzoom: 9, layout: hidden,
-      paint: { 'line-color': KELP, 'line-width': outline, 'line-opacity': 0.8 },
+      paint: { 'line-color': kelp, 'line-width': outline, 'line-opacity': 0.8 },
     },
     {
       id: HABITAT_LAYERS[2], type: 'fill', source: 'habitat', 'source-layer': 'eelgrass', minzoom: 9, layout: hidden, filter: polygons,
-      paint: { 'fill-color': EELGRASS, 'fill-opacity': ['case', ['get', 'bed'], 0.45, 0.3] },
+      paint: { 'fill-color': eelgrass, 'fill-opacity': ['case', ['get', 'bed'], 0.45, 0.3] },
     },
     {
       id: HABITAT_LAYERS[3], type: 'line', source: 'habitat', 'source-layer': 'eelgrass', minzoom: 9, layout: hidden, filter: bed,
-      paint: { 'line-color': EELGRASS, 'line-width': outline, 'line-opacity': 0.8 },
+      paint: { 'line-color': eelgrass, 'line-width': outline, 'line-opacity': 0.8 },
     },
     {
       id: HABITAT_LAYERS[4], type: 'line', source: 'habitat', 'source-layer': 'eelgrass', minzoom: 9, filter: ['in', ['geometry-type'], ['literal', ['LineString', 'MultiLineString']]],
       layout: { ...hidden, 'line-cap': 'round' },
-      paint: { 'line-color': EELGRASS, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2, 13, 4], 'line-opacity': 0.75 },
+      paint: { 'line-color': eelgrass, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2, 13, 4], 'line-opacity': 0.75 },
     },
   ] as LayerSpecification[];
 }
@@ -538,28 +493,28 @@ function habitatLayers(): LayerSpecification[] {
 // Rivers are in the tiles from z9 and streams from z13, where Protomaps would wait
 // until z14 to draw them. They are drawn under lakes and the rivers OpenStreetMap maps
 // as areas, so they show on land and not as a line down the middle of the Fraser.
-function riverLayers(protomaps: LayerSpecification[]): LayerSpecification[] {
+function riverLayers(protomaps: LayerSpecification[], palette: Palette): LayerSpecification[] {
   const like = (id: string) => protomaps.find((l) => l.id === id)!;
   return [
     {
       ...like('water_stream'), minzoom: 13,
-      paint: { 'line-color': RIVER, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.6, 16, 1.2] },
+      paint: { 'line-color': palette.river, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.6, 16, 1.2] },
     } as LayerSpecification,
     {
       ...like('water_river'),
-      paint: { 'line-color': RIVER, 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 9, 0.7, 12, 1.4, 15, 3, 18, 10] },
+      paint: { 'line-color': palette.river, 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 9, 0.7, 12, 1.4, 15, 3, 18, 10] },
     } as LayerSpecification,
   ];
 }
 
-function reliefLayers(strength: number, overview: boolean): LayerSpecification[] {
+function reliefLayers(strength: number, overview: boolean, palette: Palette): LayerSpecification[] {
   const paint = {
     'hillshade-method': 'standard',
     // Fades out from z11.5 to z13: past z12 the 30 m grid is only being interpolated.
     'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 11.5, strength, 13, 0] as never,
-    'hillshade-shadow-color': '#000000',
-    'hillshade-highlight-color': '#ffffff',
-    'hillshade-accent-color': '#000000',
+    'hillshade-shadow-color': palette.reliefShadow,
+    'hillshade-highlight-color': palette.reliefHighlight,
+    'hillshade-accent-color': palette.reliefShadow,
   } as const;
   if (!overview) return [{ id: 'relief', type: 'hillshade', source: 'elevation', paint }];
   // Zoomed out, the whole Northeast Pacific is shaded from GEBCO; from zoom 5, the region
@@ -570,14 +525,43 @@ function reliefLayers(strength: number, overview: boolean): LayerSpecification[]
   ];
 }
 
-export function basemapStyle({ base, archives = {}, assets = `https://tiles.salishsea.io/${ASSETS_PATH}`, glyphs, landmarkIcons = '/sprites/landmarks', relief = true, overview = true, reliefStrength = DEFAULT_RELIEF_STRENGTH }: Options): StyleSpecification {
+/**
+ * Rivers in OpenStreetMap that the dark map dims as it does lakes, by the ids of their ways.
+ * Salmon Bay and the Fremont Cut in Seattle are one way, but they are the ship canal, fresh
+ * water held up by the Ballard Locks, so the bright water should stop at the locks. Below
+ * zoom 11 the tiles join that way to other rivers under one id, so a sliver of it stays bright.
+ */
+const DIMMED_RIVERS = [45470156];
+/**
+ * Whether a feature of Protomaps' `water` layer is lit like the sea in the dark map: rivers,
+ * docks and basins are; lakes, ponds and canals are not. The tiles' ids are OpenStreetMap's
+ * with a digit after them.
+ */
+const LIT_WATER = ['all',
+  ['any', ['==', ['get', 'kind'], 'dock'], ['in', ['coalesce', ['get', 'kind_detail'], ''], ['literal', ['river', 'riverbank', 'stream', 'basin', 'dock']]]],
+  ['!', ['in', ['floor', ['/', ['coalesce', ['id'], 0], 10]], ['literal', DIMMED_RIVERS]]],
+];
+
+/** Lakes and the rivers OpenStreetMap maps as areas. In a palette that sets lakes apart, they are drawn over the rivers: where OpenStreetMap has both, as in Salmon Bay, the lake shows. */
+function inlandWaterLayer(layer: LayerSpecification, { inlandWater, depths, lake }: Palette): LayerSpecification {
+  const colour = (lit: string) => (lake ? ['case', LIT_WATER, lit, lake.fill] : lit);
+  return {
+    ...layer,
+    filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['!', ['in', ['get', 'kind'], ['literal', MARINE_KINDS]]]],
+    ...(lake && { layout: { 'fill-sort-key': ['case', LIT_WATER, 0, 1] } }),
+    paint: { 'fill-color': ['interpolate', ['linear'], ['zoom'], 10, colour(inlandWater), 12, colour(depths[0]![1])] },
+  } as LayerSpecification;
+}
+
+export function basemapStyle({ base, archives = {}, assets = `https://tiles.salishsea.io/${ASSETS_PATH}`, glyphs, theme = 'light', landmarkIcons = theme === 'dark' ? '/sprites/landmarks-dark' : '/sprites/landmarks', relief = true, overview = true, reliefStrength = DEFAULT_RELIEF_STRENGTH }: Options): StyleSpecification {
+  const palette = PALETTES[theme];
   const url = (archive: Archive) => `pmtiles://${archives[archive] ?? `${base}${archive}.pmtiles`}`;
   // `lang` adds the label layers; Protomaps' type definitions leave it out.
-  const protomaps = layers('protomaps', flavor, { lang: 'en' } as { labelsOnly?: boolean }) as LayerSpecification[];
-  const depth = depthLayers();
-  const ferries = ferryLayers();
-  const marine = marineLayers();
-  const routes = routeLayers();
+  const protomaps = layers('protomaps', palette.flavor, { lang: 'en' } as { labelsOnly?: boolean }) as LayerSpecification[];
+  const depth = depthLayers(palette);
+  const ferries = ferryLayers(palette);
+  const marine = marineLayers(palette);
+  const routes = routeLayers(palette);
   const out: LayerSpecification[] = [];
   // The names of islands and peninsulas, kept back from where Protomaps draws its islands'
   // names to be drawn between the towns' and the cities' (decisions/023).
@@ -585,24 +569,20 @@ export function basemapStyle({ base, archives = {}, assets = `https://tiles.sali
   for (const layer of protomaps) {
     if (isLandCover(layer.id)) continue;
     if (layer.id === 'landuse_park') {
-      const paint = { 'fill-color': PARK, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0, 10, 1] };
+      const paint = { 'fill-color': palette.park, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0, 10, 1] };
       out.push({ id: 'park_land', type: 'fill', source: 'osm', 'source-layer': 'park_land', paint } as LayerSpecification);
       continue;
     }
-    if (layer.id === 'earth') out.push(...(overview ? overviewLayers() : []), ...depth.bands);
+    if (layer.id === 'earth') out.push(...(overview ? overviewLayers(palette) : []), ...depth.bands);
     if (layer.id === 'water') {
-      out.push(...riverLayers(protomaps), {
-        ...layer,
-        filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['!', ['in', ['get', 'kind'], ['literal', MARINE_KINDS]]]],
-        paint: { 'fill-color': ['interpolate', ['linear'], ['zoom'], 10, INLAND_WATER, 12, DEPTH_TINTS[0][1]] },
-      } as LayerSpecification, ...waterRegionLayers());
+      out.push(...riverLayers(protomaps, palette), inlandWaterLayer(layer, palette), ...waterRegionLayers(palette));
       continue;
     }
     if (layer.id === 'water_river' || layer.id === 'water_stream') continue;
-    if (layer.id === 'roads_tunnels_other_casing') out.push(...(relief ? reliefLayers(reliefStrength, overview) : []), ...depth.isobaths, ...habitatLayers(), ...routes.areas, ...ferries.lines);
+    if (layer.id === 'roads_tunnels_other_casing') out.push(...(relief ? reliefLayers(reliefStrength, overview, palette) : []), ...depth.isobaths, ...habitatLayers(palette), ...routes.areas, ...ferries.lines);
     if (layer.id === 'boundaries_country') out.push(...marine.boundary);
     if (layer.id === 'pois') {
-      out.push(pois(layer), parkLabels(layer), landmarkLayer());
+      out.push(pois(layer), parkLabels(layer), landmarkLayer(palette));
       continue;
     }
     if (layer.id === 'places_locality') {
@@ -622,7 +602,7 @@ export function basemapStyle({ base, archives = {}, assets = `https://tiles.sali
     if (layer.id === 'places_country') {
       // Above the towns' names: a town often stands at a river's mouth, as Cowichan Bay
       // does, and the runs are the point of the label there; the town's name gives way.
-      out.push(salmonLayer());
+      out.push(salmonLayer(palette));
     }
     if (layer.id === 'earth_label_islands') {
       // Protomaps files islets and small islands under its points of interest, as the kind
@@ -662,6 +642,10 @@ export function basemapStyle({ base, archives = {}, assets = `https://tiles.sali
       // Our names replace Protomaps' for bays, straits and fjords; its names for the
       // ocean and seas stay, placed from OpenStreetMap's outlines (decisions/006).
       out.push({ ...layer, filter: ['in', 'kind', 'sea', 'ocean'] } as LayerSpecification);
+      continue;
+    }
+    if (layer.id === 'water_label_lakes' && palette.lake) {
+      out.push({ ...layer, paint: { ...(layer as { paint?: object }).paint, 'text-color': palette.lake.label, 'text-halo-color': palette.lake.fill } } as LayerSpecification);
       continue;
     }
     out.push(layer);
@@ -713,7 +697,7 @@ export function basemapStyle({ base, archives = {}, assets = `https://tiles.sali
   return {
     version: 8,
     glyphs: `${glyphs ?? `${assets}fonts/`}{fontstack}/{range}.pbf`,
-    sprite: [{ id: 'default', url: `${assets}sprites/v4/light` }, { id: 'landmarks', url: landmarkIcons }],
+    sprite: [{ id: 'default', url: `${assets}sprites/v4/${theme}` }, { id: 'landmarks', url: landmarkIcons }],
     sources,
     layers: out,
   };

@@ -31,7 +31,7 @@ Remaking the glyphs of the depth labels' serif and of Work Sans, which are check
 
 ## Building
 
-The style is [style/style.ts](style/style.ts), built on Protomaps' light flavour, and the build is the [Makefile](Makefile). Source grids are downloaded once into `cache/`, which is not committed.
+The style is [style/style.ts](style/style.ts), built on Protomaps' layers, and its colours are in [style/palette.ts](style/palette.ts), one palette for the light map and one for the dark ([decision 035](decisions/035-a-dark-map-is-published-beside-the-light-one.md)); a new layer takes its colours from there. The build is the [Makefile](Makefile). Source grids are downloaded once into `cache/`, which is not committed.
 
 ```sh
 pnpm install
@@ -41,7 +41,7 @@ make images      # the image tiles, in build/window/images/: about 7 tiles a sec
 make places      # the place lists a site can search, in build/window/places-*.json
 ```
 
-The comparison page keeps its view and choices in the URL, so a view can be shared: `#zoom/lat/lon` for the view, `?left=ours&right=flat` for the two maps, `?strength=0.25` for the relief, and `?base=/coast/` to draw from `build/coast/` rather than `build/window/`.
+The comparison page keeps its view and choices in the URL, so a view can be shared: `#zoom/lat/lon` for the view, `?left=ours&right=flat` for the two maps (`dark` is the dark one), `?strength=0.25` for the relief, and `?base=/coast/` to draw from `build/coast/` rather than `build/window/`.
 
 Each Python script lists its packages at its top, and `uv run` installs the versions in the lockfile beside it, such as `scripts/names.py.lock`. Those packages bring their own GDAL, GEOS and PROJ, separate from the GDAL of `ogr2ogr` and `gdalwarp`, so a lockfile keeps a script's results from changing under it. Give a new script its lockfile with `uv lock --script scripts/<name>.py`, and move one forward with `uv lock --script --upgrade scripts/<name>.py`.
 
@@ -104,6 +104,7 @@ See [decision 007](decisions/007-published-builds-are-dated-and-never-change.md)
 - **It uploads the fonts and icons** the style names, under a path for their commit, if they aren't there yet ([decision 010](decisions/010-fonts-and-icons-are-served-with-the-tiles.md)), and the labels' fonts, with the depth labels' serif and Work Sans, as `assets/fonts-<hash>/`, named for their contents ([decisions 017](decisions/017-depth-labels-are-set-in-a-serif.md) and [029](decisions/029-work-sans-is-published-for-salishsea-ios-own-labels.md)). `scripts/glyphs.sh` remakes the glyphs of both.
 - **It stores the place lists once,** as `places/<list>-<hash>.json`, named for their contents, and names them in the style ([decision 018](decisions/018-the-names-the-map-labels-are-published-as-lists.md)).
 - **It writes an index page,** `<version>/index.html` ([scripts/version_index.ts](scripts/version_index.ts)), with `names.tsv` beside it ([scripts/version_names.ts](scripts/version_names.ts)). The page shows the version's map and every name it labels, and links every file the version is made of. Without it, the style would be the only record of which image tiles, place lists and archives belong to a version, since those are named for their contents.
+- **It uploads the dark map's style,** `style-dark.json`, just before the light one, so a version that has a `style.json` has both ([decision 035](decisions/035-a-dark-map-is-published-beside-the-light-one.md)).
 - **It uploads `style.json` last,** as the sign that the version is complete, and refuses a version that already has one. To finish a publish that failed partway, run it again from the same commit.
 
 ### Announcing a version

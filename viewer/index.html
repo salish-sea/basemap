@@ -12,6 +12,10 @@
     .pane { position: relative; min-height: 0; }
     .pane select { position: absolute; z-index: 2; top: 8px; left: 8px; font-size: 13px; }
     #left, #right { position: absolute; inset: 0; }
+    /* MapLibre's credits and controls are white, which glares beside the dark map. */
+    .map.dark .maplibregl-ctrl-attrib { background: rgba(11, 17, 23, 0.92); color: #c3ccd6; }
+    .map.dark .maplibregl-ctrl-attrib a { color: #e5e7eb; }
+    .map.dark .maplibregl-ctrl-attrib-button { filter: invert(1); }
     body.picture { grid-template-rows: 1fr; }
     body.picture header, body.picture select, body.picture .pane:last-child { display: none; }
     body.picture main { grid-template-columns: 1fr; }

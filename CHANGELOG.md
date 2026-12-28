@@ -4,6 +4,8 @@ What changed in each version of the basemap, for someone using it, newest first.
 
 ## Unreleased
 
+- A dark map, for looking at a screen in the evening: each version now has a second style, `style-dark.json`, beside `style.json`. The land is nearly black and the water is lit, darker where deeper; lakes are dimmed so they don't stand out, and in Seattle the lit water stops at the Ballard Locks. It has the same layers as the light style, under the same names, and draws the same archives. The light style and the image tiles are unchanged. Your own marks, and MapLibre's controls and credits, need colours that suit a dark map ([decision 035](decisions/035-a-dark-map-is-published-beside-the-light-one.md)).
+
 ## 2026.12.4 — 2026-12-27
 
 [Index page](https://tiles.salishsea.io/2026.12.4/index.html) · [Changes](https://github.com/salish-sea/basemap/compare/2026.12.3...2026.12.4)

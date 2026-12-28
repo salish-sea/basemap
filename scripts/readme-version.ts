@@ -30,11 +30,14 @@ if (!index) {
   console.error(`${base}/index.html isn't there; has ${version} finished publishing?`);
   process.exit(1);
 }
+// Versions since the dark map (decisions/035) have a second style.
+const dark = (await fetch(`${base}/style-dark.json`, { method: 'HEAD' })).ok;
 const lines = [
   `The newest version is **${version}**.`,
   '',
   `- Its index page shows the map and every name it labels, and links every file it is made of: ${base}/index.html`,
   `- Its style, for a MapLibre map: ${base}/style.json`,
+  ...(dark ? [`- Its dark style, for the evening: ${base}/style-dark.json`] : []),
 ];
 
 const file = 'README.md';
