@@ -58,6 +58,9 @@ if (!bounds || (!version && !existsSync(`build/${region}/protomaps.pmtiles`))) {
 }
 const covers = ([w, s, e, n]: View['needs']) => w >= bounds[0] && s >= bounds[1] && e <= bounds[2] && n <= bounds[3];
 
+// A version from before the dark map (decisions/035) draws the light one when asked for it.
+const hasDark = !version || (await fetch(`https://tiles.salishsea.io/${version}/style-dark.json`, { method: 'HEAD' })).ok;
+
 const server = version ? null : await createServer({ root: 'viewer', configFile: 'viewer/vite.config.ts', server: { port: 5180, strictPort: false }, logLevel: 'warn' });
 await server?.listen();
 const origin = server ? server.resolvedUrls!.local[0] : `https://tiles.salishsea.io/${version}/viewer/index.html`;
@@ -68,6 +71,10 @@ try {
   for (const view of VIEWS) {
     if (!covers(view.needs)) {
       console.log(`${view.file}: outside ${region}, kept as it was`);
+      continue;
+    }
+    if (view.map === 'dark' && !hasDark) {
+      console.log(`${view.file}: ${version} has no dark map, kept as it was`);
       continue;
     }
     const page = await browser.newPage({ viewport: { width: view.size[0], height: view.size[1] }, deviceScaleFactor: 2 });
