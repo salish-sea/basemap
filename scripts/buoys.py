@@ -27,9 +27,12 @@ those that only a harbour's chart does.
 """
 
 import argparse
+import http.client
 import json
 import math
 import re
+import sys
+import time
 import urllib.parse
 import urllib.request
 
@@ -54,6 +57,8 @@ NEAR = 60
 # The zooms the buoys appear from. The tiles stop at the archive's last zoom, from which the
 # map draws the harbours' buoys closer in.
 LANE_ZOOM, OFFSHORE_ZOOM, HARBOUR_ZOOM, LAST_TILES = 9, 10, 13, 12
+# How many times a request is made before the fetch fails.
+TRIES = 5
 # Fresh water behind Seattle's locks, where no whale goes: Lake Union and Lake Washington, as
 # west, south, east and north.
 LAKES = [(-122.36, 47.622, -122.19, 47.78), (-122.30, 47.49, -122.19, 47.78)]
@@ -89,11 +94,21 @@ def fetch(out: str) -> None:
 
 
 def get(url: str) -> dict:
-    with urllib.request.urlopen(url, timeout=120) as response:
-        answer = json.load(response)
-    if "error" in answer:
-        raise SystemExit(f"{url}: {answer['error']}")
-    return answer
+    """The service's JSON answer. Some days it takes a minute or more over each, or gives up,
+    so one that fails is asked for again."""
+    for attempt in range(TRIES):
+        try:
+            with urllib.request.urlopen(url, timeout=180) as response:
+                answer = json.load(response)
+            if "error" not in answer:
+                return answer
+            problem = answer["error"]
+        except (OSError, http.client.HTTPException, json.JSONDecodeError) as e:
+            problem = e
+        if attempt < TRIES - 1:
+            print(f"retry {url}: {problem}", file=sys.stderr)
+            time.sleep(15 + 15 * attempt)
+    raise SystemExit(f"{url}: {problem}")
 
 
 def metres(a: tuple[float, float], b: tuple[float, float]) -> float:
