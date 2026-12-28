@@ -2,7 +2,7 @@
 // our depth bands, isobaths and relief worked in around it.
 //
 // Order, bottom to top: the sea's colour, depth bands, land, inland water, relief,
-// isobaths, shipping lanes, ferry routes, roads, boundaries, labels. Land is drawn over the bands, so the coastline is
+// isobaths, shipping lanes, ferry routes, roads, boundaries, buoys, labels. Land is drawn over the bands, so the coastline is
 // OpenStreetMap's and not the depth grid's zero, whose vertical datum differs between
 // sources (decision 073).
 
@@ -355,6 +355,44 @@ function routeLayers(): { areas: LayerSpecification[]; marks: LayerSpecification
   };
 }
 
+/** The buoys' layer (decisions/034), drawn unless a site hides it. */
+export const BUOY_LAYERS = ['buoys'] as const;
+
+// The buoys that mark the shipping lanes and the channels, from NOAA's charts (decisions/034),
+// because reports place whales by them: "by the yellow mid-channel buoy", "west of the green
+// buoy off Scatchet Head". Each has the chart's shape as well as its colour, never a disc,
+// which is how a site draws a sighting: a lane's is a yellow pillar, a channel's a red cone
+// or a green can, banded where two channels meet. Each appears from its own zoom, and is
+// always drawn from there; what is painted on it gives way to other names. They sit above
+// the depths' and the ferry routes' names, which repeat along their lines, so one that a buoy
+// pushes out is nearby again; and under the names of water, which come once and keep their places.
+function buoyLayer(): LayerSpecification {
+  const harbour = ['>', ['get', 'min_zoom'], 12];
+  const painted = (lane: boolean, offshore: boolean, all: boolean) => ['case',
+    ['==', ['get', 'kind'], 'lane'], lane ? ['coalesce', ['get', 'label'], ''] : '',
+    harbour, all ? ['coalesce', ['get', 'label'], ''] : '',
+    offshore ? ['coalesce', ['get', 'label'], ''] : ''];
+  return {
+    id: BUOY_LAYERS[0], type: 'symbol', source: 'routes', 'source-layer': 'buoys', minzoom: 9,
+    filter: ['>=', ['zoom'], ['get', 'min_zoom']] as never,
+    layout: {
+      'icon-image': ['match', ['get', 'kind'], 'lane', 'landmarks:buoy-lane', 'red', 'landmarks:buoy-red', 'green', 'landmarks:buoy-green',
+        'junction_red', 'landmarks:buoy-junction-red', 'landmarks:buoy-junction-green'],
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.72, 12, ['case', harbour, 0.85, 1]],
+      'icon-allow-overlap': true,
+      'text-field': ['step', ['zoom'], painted(false, false, false), 11, painted(true, false, false), 12, painted(true, true, false), 14, painted(true, true, true)],
+      'text-font': ['Noto Sans Medium'],
+      'text-size': ['case', ['==', ['get', 'kind'], 'lane'], 11, 10],
+      'text-anchor': 'left',
+      'text-offset': [0.8, 0],
+      'text-optional': true,
+      // The lanes' buoys win a place over the channels'.
+      'symbol-sort-key': ['get', 'min_zoom'],
+    } as never,
+    paint: { 'text-color': LANDMARK_INK, 'text-halo-color': 'rgba(255,255,255,0.9)', 'text-halo-width': 1.2 },
+  };
+}
+
 // Landmarks a person on the water or the shore steers by, from OpenStreetMap (decisions/015):
 // lighthouses, radio and television towers, and whatever else the charts mark as conspicuous.
 // Each has its icon from the landmarks' own sprite; named ones are labelled under it from
@@ -658,7 +696,7 @@ export function basemapStyle({ base, archives = {}, assets = `https://tiles.sali
     }
     if (layer.id === 'water_label_ocean') {
       // The lanes' marks first, so that a depth's label or a water's name wins a place over them.
-      out.push(...routes.marks, ...depth.labels, ...ferries.labels, ...marine.labels);
+      out.push(...routes.marks, ...depth.labels, ...ferries.labels, buoyLayer(), ...marine.labels);
       // Our names replace Protomaps' for bays, straits and fjords; its names for the
       // ocean and seas stay, placed from OpenStreetMap's outlines (decisions/006).
       out.push({ ...layer, filter: ['in', 'kind', 'sea', 'ocean'] } as LayerSpecification);
@@ -691,7 +729,7 @@ export function basemapStyle({ base, archives = {}, assets = `https://tiles.sali
     landmarks: { type: 'vector', url: url('landmarks'), attribution: 'Salmon runs: WDFW and NWIFC, Fisheries and Oceans Canada' },
     routes: {
       type: 'vector', url: url('routes'),
-      attribution: 'Shipping lanes: NOAA, Fisheries and Oceans Canada',
+      attribution: 'Shipping lanes and buoys: NOAA, Fisheries and Oceans Canada',
     },
     // From the governments' data alone (decisions/027).
     regions: {
@@ -723,7 +761,7 @@ export function basemapStyle({ base, archives = {}, assets = `https://tiles.sali
  * The style the image tiles are drawn from (decisions/014): the map's without its symbol
  * layers, the labels, icons and road shields, which a tile's edge would cut in half; and
  * without the landmarks' source and sprite, which only those layers use, so that a change
- * to the landmarks doesn't draw the tiles again. The shipping lanes are left out too, so
+ * to the landmarks doesn't draw the tiles again. The shipping lanes and buoys are left out too, so
  * that preview cards and small maps stay about the sightings (decisions/019), and so are the
  * water regions and the kelp and eelgrass beds, which only a page that asks for them draws
  * (decisions/027, 033).

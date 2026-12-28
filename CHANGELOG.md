@@ -4,6 +4,8 @@ What changed in each version of the basemap, for someone using it, newest first.
 
 ## Unreleased
 
+- The buoys that mark the shipping lanes and the channels are drawn, because sighting reports place whales by them ("west of the green buoy off Scatchet Head"). In the Salish Sea there are 20 lane buoys, as yellow pillars from zoom 9 with their letters from 11; 91 channel buoys in open water, as red cones and green cans from zoom 10 with their numbers from 12; and 65 at harbours' entrances, smaller, from zoom 13. They are always on; to hide them, set the layer `buoys` to not visible. They come from NOAA's charts, so Canadian waters have few. They are in `routes.pmtiles`, as the layer `buoys`, and are left out of the image tiles, as the lanes are. The credit for that archive now reads "Shipping lanes and buoys: NOAA, Fisheries and Oceans Canada" ([decision 034](decisions/034-the-charts-buoys-are-drawn-because-reports-name-them.md)).
+
 ## 2026.12.4 — 2026-12-27
 
 [Index page](https://tiles.salishsea.io/2026.12.4/index.html) · [Changes](https://github.com/salish-sea/basemap/compare/2026.12.3...2026.12.4)

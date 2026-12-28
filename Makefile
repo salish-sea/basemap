@@ -85,7 +85,7 @@ MARITIME_BOUNDARIES := $(CACHE)/us_maritime_limits_and_boundaries.zip
 
 .PHONY: archives assets fonts images places water serve pictures clean
 # The archives the image tiles are drawn from: all but the landmarks, which are icons and
-# labels, and the shipping lanes, which only the map people pan and zoom shows (decisions/019).
+# labels, and the shipping lanes and buoys, which only the map people pan and zoom shows (decisions/019).
 IMAGE_ARCHIVES := $(OUT)/protomaps.pmtiles $(OUT)/osm.pmtiles $(OUT)/depth.pmtiles $(OUT)/elevation.pmtiles \
   $(OUT)/marine.pmtiles $(OVERVIEW_ARCHIVES)
 # And the water regions, which no tile draws (decisions/027), and the kelp and eelgrass beds
@@ -638,10 +638,25 @@ $(OUT)/anchorages.geojsons: $(ANCHORAGES_CACHE)/fetched scripts/anchorages.py $(
 	mkdir -p $(OUT)
 	uv run -q scripts/anchorages.py build $(ANCHORAGES_CACHE) $@ --bbox=$(BBOX)
 
-# Each feature names its layer, the lanes' `areas` or `marks` or the anchorages' own, and a
-# point its own first zoom. The anchorages share the lanes' archive: they are drawn on the
-# same map and left out of the same image tiles (decisions/019).
-$(OUT)/routes.pmtiles: $(OUT)/routes.geojsons $(OUT)/anchorages.geojsons
+# The buoys that mark the lanes and the channels (decisions/034), from NOAA's charts, fetched
+# once into a folder named for the date, as the lanes are. Buoys are moved, added and taken
+# away, so the date is moved forward before each version (CONTRIBUTING, "Before building").
+BUOYS_DATE := 261227
+BUOYS_CACHE := $(CACHE)/buoys-$(BUOYS_DATE)
+$(BUOYS_CACHE)/fetched:
+	mkdir -p $(BUOYS_CACHE)
+	uv run -q scripts/buoys.py fetch $(BUOYS_CACHE)
+	touch $@
+
+$(OUT)/buoys.geojsons: $(BUOYS_CACHE)/fetched scripts/buoys.py $(REGION_SETTINGS)
+	mkdir -p $(OUT)
+	uv run -q scripts/buoys.py selftest
+	uv run -q scripts/buoys.py build $(BUOYS_CACHE) $@ --bbox=$(BBOX)
+
+# Each feature names its layer, the lanes' `areas` or `marks` or the anchorages' or buoys' own,
+# and a point its own first zoom. The anchorages and the buoys share the lanes' archive: they
+# are drawn on the same map and left out of the same image tiles (decisions/019).
+$(OUT)/routes.pmtiles: $(OUT)/routes.geojsons $(OUT)/anchorages.geojsons $(OUT)/buoys.geojsons
 	tippecanoe -q --force -o $@ -Z6 -z12 -r1 --no-feature-limit --no-tile-size-limit \
 	  --attribution="NOAA; Fisheries and Oceans Canada" $^
 

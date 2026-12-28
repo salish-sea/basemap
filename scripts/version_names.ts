@@ -91,6 +91,9 @@ for (const f of features('salmon.geojsons')) add('landmarks:salmon', f, 'river',
 // lanes' names from zoom 12 (route_names).
 for (const f of features('ferry_routes.geojsons')) add('osm:ferry_routes', f, 'ferry route', String(f.properties.network ?? ''), 11);
 for (const f of features('routes.geojsons')) if (f.properties.kind === 'name') add('routes:marks', f, 'shipping lane', '', 12);
+// The buoys by their charts' names, though the map writes only what is painted on each, from
+// a zoom or two after it appears (style.ts, buoyLayer).
+for (const f of features('buoys.geojsons')) add('routes:buoys', f, 'buoy', String(f.properties.label ?? ''));
 
 // The search lists, as SalishSea.io's search reads them.
 for (const list of ['gazetteers', 'osm', 'parks']) {
