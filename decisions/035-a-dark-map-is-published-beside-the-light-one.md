@@ -12,7 +12,7 @@ It is for that, and not for keeping night vision on a boat, which wants red ligh
 
 ## Decision
 
-**Each version has a second style, `style-dark.json`,** beside `style.json`. It draws the same archives, so it adds only the style itself and two small sets of icons, and nothing in the archives is built twice.
+**Each version after 2026.12.4 has a second style, `style-dark.json`,** beside `style.json`. It draws the same archives, so it adds only the style itself and two small sets of icons, and nothing in the archives is built twice.
 
 **Both styles come from the same code and have the same layers,** under the same names and in the same order, drawn from two palettes ([style/palette.ts](../style/palette.ts)). A site can change from one to the other and still find the layers it switches on, such as the anchorages and the kelp beds. What it does to the light style's layers it must do again after changing, since MapLibre starts afresh with each style.
 
