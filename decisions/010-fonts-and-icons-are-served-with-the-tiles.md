@@ -4,6 +4,8 @@
 
 *Amended 2026-10-16 ([017](017-depth-labels-are-set-in-a-serif.md)):* the depth labels need a fourth font, Noto Serif, which this record's last rejected option said nothing needed. Its glyphs are built here, and a published style's fonts are served together under `assets/fonts-<hash>/`. The icons, and the image tiles' style, still use the path below.
 
+*Amended 2026-12-27 ([035](035-a-dark-map-is-published-beside-the-light-one.md)):* the dark map uses Protomaps' dark icons, so they are copied too, into the same path beside the light ones.
+
 ## Context
 
 A MapLibre style names two more things besides its tiles: the glyphs its labels are drawn with, one file per font and block of 256 characters, and a sprite, the sheet of icons for places such as parks and airports. The style is built on Protomaps' layers, which use three fonts, Noto Sans Regular, Medium and Italic, and Protomaps' "light" icons. Until now the style fetched both from Protomaps' own copy on GitHub Pages, `protomaps.github.io/basemaps-assets`.

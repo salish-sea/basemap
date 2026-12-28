@@ -20,7 +20,7 @@
 #                                      (decisions/017) and Work Sans (decisions/029),
 #                                      named for their contents
 #   assets/landmark-icons-<hash>/      the landmarks' sprite (decisions/015), named for its
-#                                      contents
+#                                      contents, and the dark map's in a folder of its own
 #   places/<list>-<hash>.json          the names the map labels, as lists a site can search
 #                                      (decisions/018), named for their contents
 #   water/water-mask-<hash>.{png,json}  the sea as a grid and the JSON that places it
@@ -29,6 +29,7 @@
 #                                      from their contents, so they too are shared; their
 #                                      list, tiles.txt, goes up last, as the sign they're all there
 #   <version>/style.json               the style, pointing at those archives and assets
+#   <version>/style-dark.json          the dark map's style, from the same archives (decisions/035)
 #   <version>/viewer/index.html        the comparison page, for trying a build out
 #   <version>/index.html               a page linking every file the version is made of
 #
@@ -121,6 +122,12 @@ if ! aws s3api head-object --bucket "$bucket" --key "$done_marker" >/dev/null 2>
   aws s3 cp --only-show-errors --no-overwrite "build/$done_marker" "s3://$bucket/$done_marker" \
     --cache-control "$year"
 fi
+# The dark icons on their own: the folder was published without them before the dark map
+# (decisions/035), and the check above passes over a folder that is there.
+for f in dark.png dark@2x.png dark@2x.json dark.json; do
+  aws s3 cp --only-show-errors --no-overwrite "build/${assets}sprites/v4/$f" "s3://$bucket/${assets}sprites/v4/$f" \
+    --cache-control "$year"
+done
 
 # The labels' fonts, Protomaps', the depth labels' serif (decisions/017) and Work Sans
 # (decisions/029) together, named for every file in them, by path and contents. The glyphs
@@ -158,14 +165,23 @@ else
     --content-type text/plain --cache-control "$year"
 fi
 
-# The landmarks' sprite, its two sizes' images and indexes, named for all four.
-hash=$(cat build/sprites/landmarks.json build/sprites/landmarks.png build/sprites/landmarks@2x.json \
-  build/sprites/landmarks@2x.png | node -e 'const h = require("crypto").createHash("sha256");
-  process.stdin.on("data", (d) => h.update(d)).on("end", () => console.log(h.digest("hex").slice(0, 16)));')
-icons="assets/landmark-icons-$hash"
-for f in landmarks.png landmarks@2x.png landmarks@2x.json landmarks.json; do
-  aws s3 cp --only-show-errors --no-overwrite "build/sprites/$f" "s3://$bucket/$icons/$f" --cache-control "$year"
-done
+# The landmarks' sprites, for the light map and the dark one, each named for its two sizes'
+# images and indexes.
+# It leaves the folder's path in $icons rather than printing it: a function read with $(…)
+# would carry on past an upload that failed.
+publish_icons() {
+  local name="$1" hash f
+  hash=$(cat "build/sprites/$name.json" "build/sprites/$name.png" "build/sprites/$name@2x.json" \
+    "build/sprites/$name@2x.png" | node -e 'const h = require("crypto").createHash("sha256");
+    process.stdin.on("data", (d) => h.update(d)).on("end", () => console.log(h.digest("hex").slice(0, 16)));')
+  icons="assets/landmark-icons-$hash"
+  for f in "$name.png" "$name@2x.png" "$name@2x.json" "$name.json"; do
+    aws s3 cp --only-show-errors --no-overwrite "build/sprites/$f" "s3://$bucket/$icons/$f" --cache-control "$year"
+  done
+}
+publish_icons landmarks-dark
+icons_dark=$icons
+publish_icons landmarks
 
 # The names the map labels, as lists, each named for its contents.
 places=()
@@ -191,12 +207,15 @@ for ext in png json; do
 done
 
 rm -rf "$out" && mkdir -p "$out"
-node style/emit.ts "https://tiles.salishsea.io/archives/" "${urls[@]}" \
-  "images=https://tiles.salishsea.io/$images/{z}/{x}/{y}.webp" \
-  "landmark-icons=https://tiles.salishsea.io/$icons/landmarks" \
-  "glyphs=https://tiles.salishsea.io/$fonts/" "${places[@]}" "${water[@]}" > "$out/style.json"
+parts=("${urls[@]}" "images=https://tiles.salishsea.io/$images/{z}/{x}/{y}.webp"
+  "glyphs=https://tiles.salishsea.io/$fonts/" "${places[@]}" "${water[@]}")
+node style/emit.ts "https://tiles.salishsea.io/archives/" "${parts[@]}" \
+  "landmark-icons=https://tiles.salishsea.io/$icons/landmarks" > "$out/style.json"
+node style/emit.ts "https://tiles.salishsea.io/archives/" "${parts[@]}" theme=dark \
+  "landmark-icons=https://tiles.salishsea.io/$icons_dark/landmarks-dark" > "$out/style-dark.json"
 archives_json=$(node -e 'console.log(JSON.stringify(Object.fromEntries(process.argv.slice(1).map((a) => a.split(/=(.*)/s).slice(0, 2)))))' "${urls[@]}")
 VITE_TILES_ARCHIVES="$archives_json" VITE_LANDMARK_ICONS="https://tiles.salishsea.io/$icons/landmarks" \
+  VITE_LANDMARK_ICONS_DARK="https://tiles.salishsea.io/$icons_dark/landmarks-dark" \
   VITE_GLYPHS="https://tiles.salishsea.io/$fonts/" \
   pnpm exec vite build viewer --outDir "../$out/viewer" --emptyOutDir --logLevel warn
 aws s3 cp --only-show-errors --no-overwrite --recursive "$out/viewer" "s3://$bucket/$version/viewer" \
@@ -211,6 +230,8 @@ aws s3 cp --only-show-errors --no-overwrite "$out/names.tsv" "s3://$bucket/$vers
 node scripts/version_index.ts "$version" "$out/style.json" "$src" > "$out/index.html"
 aws s3 cp --only-show-errors --no-overwrite "$out/index.html" "s3://$bucket/$version/index.html" \
   --content-type 'text/html; charset=utf-8' --cache-control "$year"
+aws s3 cp --only-show-errors --no-overwrite "$out/style-dark.json" "s3://$bucket/$version/style-dark.json" \
+  --content-type application/json --cache-control "$year"
 # Last: its presence marks the version as published.
 aws s3 cp --only-show-errors --no-overwrite "$out/style.json" "s3://$bucket/$version/style.json" \
   --content-type application/json --cache-control "$year"

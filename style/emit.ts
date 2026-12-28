@@ -8,21 +8,29 @@
 // `places-<list>=` the URL of a list of the names the map labels, which the style carries
 // in its metadata under `salishsea:places`, by the list's name (decisions/018); and
 // `water-mask=` and `water-grid=` the URLs of the water mask and the JSON that places it,
-// which it carries under `salishsea:water` as `mask` and `grid` (decisions/028).
+// which it carries under `salishsea:water` as `mask` and `grid` (decisions/028). `theme=dark`
+// writes the dark map (decisions/035), whose `landmark-icons=` are the dark ones; its image
+// tiles are the light map's, the only ones there are.
 
 import { ARCHIVES, basemapStyle, OVERVIEW_ARCHIVES, type Archive } from './style.ts';
+import { PALETTES, type Theme } from './palette.ts';
 
 const [base, ...given] = process.argv.slice(2);
 const archives: Partial<Record<Archive, string>> = {};
 let images: string | undefined;
 let landmarkIcons: string | undefined;
 let glyphs: string | undefined;
+let theme: Theme = 'light';
 const places: Record<string, string> = {};
 const water: { mask?: string; grid?: string } = {};
 for (const arg of given) {
   const [name, url] = arg.split(/=(.*)/s);
   if (name === 'images' && url?.includes('{z}')) {
     images = url;
+    continue;
+  }
+  if (name === 'theme' && url && Object.hasOwn(PALETTES, url)) {
+    theme = url as Theme;
     continue;
   }
   if (name === 'landmark-icons' && url) {
@@ -62,7 +70,7 @@ if (!base || !base.endsWith('/')) {
 }
 // A build has the zoomed-out map if it was given its archives (decisions/012).
 const overview = OVERVIEW_ARCHIVES.every((a) => a in archives);
-const style = basemapStyle({ base, archives, overview, landmarkIcons, glyphs });
+const style = basemapStyle({ base, archives, overview, theme, landmarkIcons, glyphs });
 if (images) style.metadata = { ...(style.metadata as object | undefined), 'salishsea:images': images };
 if (Object.keys(places).length) style.metadata = { ...(style.metadata as object | undefined), 'salishsea:places': places };
 if (water.mask || water.grid) {

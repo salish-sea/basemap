@@ -16,6 +16,7 @@ addProtocol('pmtiles', new Protocol().tile);
 const VARIANTS = {
   ours: 'Ours',
   flat: 'Ours, without relief',
+  dark: 'Ours, dark',
 } as const;
 type Variant = keyof typeof VARIANTS;
 
@@ -29,6 +30,7 @@ const archives = params.has('base') ? {} : JSON.parse(import.meta.env.VITE_TILES
 const assets = params.has('base') ? new URL(`/${ASSETS_PATH}`, location.href).href : undefined;
 // The landmarks' sprite: build/sprites/ while developing, the version's on tiles.salishsea.io.
 const landmarkIcons = params.has('base') ? new URL('/sprites/landmarks', location.href).href : import.meta.env.VITE_LANDMARK_ICONS ?? new URL('/sprites/landmarks', location.href).href;
+const darkLandmarkIcons = params.has('base') ? new URL('/sprites/landmarks-dark', location.href).href : import.meta.env.VITE_LANDMARK_ICONS_DARK ?? new URL('/sprites/landmarks-dark', location.href).href;
 // The labels' fonts, with the depth labels' serif and Work Sans: build/fonts/ while
 // developing (make fonts), the version's on tiles.salishsea.io.
 const glyphs = params.has('base') ? new URL('/fonts/', location.href).href : import.meta.env.VITE_GLYPHS ?? new URL('/fonts/', location.href).href;
@@ -57,7 +59,11 @@ function standInSightings(): GeoJSON.FeatureCollection {
 }
 
 function styleFor(variant: Variant): StyleSpecification {
-  return basemapStyle({ base, archives, assets, glyphs, landmarkIcons, overview, relief: variant === 'ours', reliefStrength: strength });
+  const dark = variant === 'dark';
+  return basemapStyle({
+    base, archives, assets, glyphs, overview, theme: dark ? 'dark' : 'light', landmarkIcons: dark ? darkLandmarkIcons : landmarkIcons,
+    relief: variant !== 'flat', reliefStrength: strength,
+  });
 }
 
 function addSightings(map: Map) {
@@ -80,10 +86,13 @@ function pane(side: 'left' | 'right', initial: Variant, hash: boolean) {
     attributionControl: { compact: true },
   });
   map.on('style.load', () => addSightings(map));
+  const darken = () => map.getContainer().classList.toggle('dark', select.value === 'dark');
+  darken();
   select.addEventListener('change', () => {
     params.set(side, select.value);
     history.replaceState(null, '', `?${params}${location.hash}`);
     // No diff: a full reload fires `style.load`, which adds the stand-in sightings back.
+    darken();
     map.setStyle(styleFor(select.value as Variant), { diff: false });
   });
   return { map, select };
@@ -128,7 +137,7 @@ slider.addEventListener('input', () => {
   for (const { map, select } of [left, right]) {
     // The map without relief doesn't change. No diff: a full reload fires `style.load`,
     // which adds the stand-in sightings back.
-    if (select.value === 'ours') map.setStyle(styleFor(select.value as Variant), { diff: false });
+    if (select.value !== 'flat') map.setStyle(styleFor(select.value as Variant), { diff: false });
   }
 });
 

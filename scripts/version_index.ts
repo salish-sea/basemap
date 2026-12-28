@@ -91,6 +91,8 @@ process.stdout.write(`<!doctype html>
 <h2 id="map-heading">The map</h2>
 <table><tbody>
 ${row('Style', link(`${base}/style.json`))}
+${row('Dark style, for the evening', link(`${base}/style-dark.json`))}
+${row('The dark map beside the light one', link(`${base}/viewer/index.html?left=dark&right=ours&sightings=off`))}
 ${row('Comparison page, the map beside the same map without its relief', link(`${base}/viewer/index.html`))}
 </tbody></table>
 <iframe id="map" title="The map of version ${escape(version)}" src="viewer/index.html?picture&sightings=off"></iframe>

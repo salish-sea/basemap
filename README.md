@@ -50,6 +50,7 @@ const map = new Map({
 - **Keep to the coverage, so the map is never blank.** The `minZoom` and `maxBounds` above do this. The detailed map covers 136–120°W and 36–54.8°N from zoom 5; around it, and below zoom 5, a coarse map from GEBCO covers 180–90°W and 15–70°N ([decision 012](decisions/012-a-coarse-map-covers-the-northeast-pacific.md)).
 - **It is in Web Mercator,** like most web maps. MapLibre's globe projection works too, but at zoom 3 it shows the edge of the coarse map, which `maxBounds` can't hide on a globe ([decision 013](decisions/013-the-tiles-are-in-web-mercator.md)).
 - **Draw your data on top.** Layers you add after the style loads go above everything in it, labels included, which is where sightings belong. Their labels can use any font the style's own labels use, or, in versions after 2026.11.4, Work Sans Regular, Medium or Bold, which is published for SalishSea.io's labels; no other fonts are served ([decision 029](decisions/029-work-sans-is-published-for-salishsea-ios-own-labels.md)).
+- **Show the dark map in the evening:** in versions after 2026.12.4, `style-dark.json` beside `style.json`, from the same tiles. Its layers have the same names, so a site can change from one to the other with `map.setStyle`; add your own layers again once the new style has loaded, and switch on again any hidden layers you show. Give your marks, and MapLibre's controls and credits, colours that suit a dark map ([decision 035](decisions/035-a-dark-map-is-published-beside-the-light-one.md)).
 - **Turn the relief off on a slow device:** `map.setLayoutProperty('relief', 'visibility', 'none')`. The relief is the light and shadow of the seafloor and land, which the browser shades.
 - **Keep the attribution.** The style credits its sources, and MapLibre's attribution control shows them, including that the map is not for navigation.
 
@@ -145,6 +146,10 @@ For measuring distance by sea rather than in a straight line. It is a 1-bit PNG 
 ![The shore at Lime Kiln Point State Park at MapLibre zoom 14, with isobaths labelled from 5 m to 300 m running parallel to the shore.](docs/images/zoom14.webp)
 
 *Lime Kiln Point at zoom 14, where Esri's ocean tiles show "Map data not yet available". The relief has faded out, and the isobaths and depth bands carry the seafloor.*
+
+![The San Juan Islands and Haro Strait on the dark map at MapLibre zoom 9.4: near-black islands, the water lit in blues that darken with depth, pale names, and white lighthouses.](docs/images/dark.webp)
+
+*The dark map, for the evening, over the same waters as the picture at the top.*
 
 ![The Skagit valley at MapLibre zoom 10: the Skagit River winding in blue past Sedro-Woolley, Burlington and Mount Vernon to its delta, Interstate 5 in white beside it.](docs/images/rivers.webp)
 

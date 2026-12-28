@@ -91,7 +91,7 @@ IMAGE_ARCHIVES := $(OUT)/protomaps.pmtiles $(OUT)/osm.pmtiles $(OUT)/depth.pmtil
 # And the water regions, which no tile draws (decisions/027), and the kelp and eelgrass beds
 # (decisions/033), which no tile draws either.
 ARCHIVE_FILES := $(IMAGE_ARCHIVES) $(OUT)/landmarks.pmtiles $(OUT)/routes.pmtiles $(OUT)/regions.pmtiles $(OUT)/habitat.pmtiles
-archives: assets fonts build/sprites/landmarks.png $(ARCHIVE_FILES)
+archives: assets fonts build/sprites/landmarks-dark@2x.png $(ARCHIVE_FILES)
 images: $(OUT)/images/done
 # The names the map labels, as lists a site can search, the parks on the shore, and the ferry
 # routes (decisions/018).
@@ -112,12 +112,14 @@ ifeq ($(filter assets/basemaps-assets-%/,$(ASSETS_PATH)),)
 endif
 ASSETS := build/$(ASSETS_PATH)
 ICONS_LICENCE := https://raw.githubusercontent.com/tangrams/icons/92510779634f4a006c61ea70e50cb8c52c765a81/LICENSE.md
-assets: $(ASSETS)sprites/v4/light@2x.png
-$(ASSETS)sprites/v4/light@2x.png:
+# The dark icons are the sign that the folder is whole, so a folder fetched before the dark
+# map needed them (decisions/035) is fetched again.
+assets: $(ASSETS)sprites/v4/dark@2x.png
+$(ASSETS)sprites/v4/dark@2x.png:
 	rm -rf $(ASSETS) $(ASSETS:/=.part) && mkdir -p $(ASSETS:/=.part)
 	curl -sSfL https://codeload.github.com/protomaps/basemaps-assets/tar.gz/$(ASSETS_COMMIT) \
 	  | bsdtar -xzf - -C $(ASSETS:/=.part) --strip-components 1 '*/fonts/OFL.txt' \
-	    '*/fonts/Noto Sans Regular' '*/fonts/Noto Sans Italic' '*/fonts/Noto Sans Medium' '*/sprites/v4/light*'
+	    '*/fonts/Noto Sans Regular' '*/fonts/Noto Sans Italic' '*/fonts/Noto Sans Medium' '*/sprites/v4/light*' '*/sprites/v4/dark*'
 	curl -sSfL -o $(ASSETS:/=.part)/sprites/LICENSE.md $(ICONS_LICENCE)
 	mv $(ASSETS:/=.part) $(ASSETS)
 
@@ -128,7 +130,7 @@ $(ASSETS)sprites/v4/light@2x.png:
 # folder is rebuilt when they change. (The glyphs' own paths have
 # spaces in them, which Make can't take as prerequisites.)
 fonts: build/fonts/OFL.txt
-build/fonts/OFL.txt: $(ASSETS)sprites/v4/light@2x.png scripts/glyphs.sh
+build/fonts/OFL.txt: $(ASSETS)sprites/v4/dark@2x.png scripts/glyphs.sh
 	rm -rf build/fonts build/fonts.part && mkdir -p build/fonts.part
 	cp -R $(ASSETS)fonts/. build/fonts.part/
 	cp -R style/fonts/. build/fonts.part/
@@ -691,6 +693,7 @@ $(OUT)/habitat.pmtiles: $(OUT)/habitat.geojsons
 	tippecanoe -q --force -o $@ -Z6 -z12 --no-feature-limit --no-tile-size-limit \
 	  --attribution="Kelp Forest Monitoring Alliance (Samish Indian Nation, Northwest Straits Commission, Washington DNR); Washington DNR; Province of British Columbia; Fisheries and Oceans Canada" $<
 
-# The landmarks' icons, from Maki, as a sprite of their own (style/icons/).
-build/sprites/landmarks.png: $(wildcard style/icons/*.svg) scripts/sprite.ts
+# The landmarks' icons, from Maki, as a sprite of their own (style/icons/), and another for
+# the dark map (decisions/035), which the script draws last.
+build/sprites/landmarks-dark@2x.png: $(wildcard style/icons/*.svg) scripts/sprite.ts style/palette.ts
 	node scripts/sprite.ts build/sprites/landmarks
