@@ -71,10 +71,10 @@ def fetch(out: str) -> None:
         for kind, layer in zip(KINDS, layers):
             # The number is checked against the layer's name: another layer's points would
             # answer the same query.
-            about = get(f"{NOAA}/enc_{band}/MapServer/{layer}?f=json")
+            about = get(f"{NOAA}/enc_{band}/MapServer/{layer}?f=json", "name")
             wanted = {"lateral": "Buoy_Lateral_point", "special": "Buoy_Special_Purpose_General_point"}[kind]
-            if not about.get("name", "").endswith(wanted):
-                raise SystemExit(f"{band}: layer {layer} is {about.get('name')}, not {wanted}")
+            if not str(about["name"]).endswith(wanted):
+                raise SystemExit(f"{band}: layer {layer} is {about['name']}, not {wanted}")
             features, offset = [], 0
             while True:
                 query = urllib.parse.urlencode({
@@ -82,7 +82,7 @@ def fetch(out: str) -> None:
                     "spatialRel": "esriSpatialRelIntersects", "outFields": "OBJNAM,COLOUR,CATSPM,DSNM" if kind == "special" else "OBJNAM,COLOUR,DSNM",
                     "outSR": 4326, "resultOffset": offset, "f": "geojson",
                 })
-                page = get(f"{NOAA}/enc_{band}/MapServer/{layer}/query?{query}")
+                page = get(f"{NOAA}/enc_{band}/MapServer/{layer}/query?{query}", "features")
                 features += page["features"]
                 # As scripts/anchorages.py does: servers say there is more in either place.
                 if not (page.get("properties") or {}).get("exceededTransferLimit", page.get("exceededTransferLimit")):
@@ -93,16 +93,16 @@ def fetch(out: str) -> None:
             print(f"{kind}_{band}: {len(features)}")
 
 
-def get(url: str) -> dict:
-    """The service's JSON answer. Some days it takes a minute or more over each, or gives up,
+def get(url: str, wanted: str) -> dict:
+    """The service's JSON answer, which must have the field `wanted`. Some days it takes a minute or more over each, or gives up,
     so one that fails is asked for again."""
     for attempt in range(TRIES):
         try:
             with urllib.request.urlopen(url, timeout=180) as response:
                 answer = json.load(response)
-            if "error" not in answer:
+            if isinstance(answer, dict) and answer.get(wanted) is not None:
                 return answer
-            problem = answer["error"]
+            problem = answer.get("error", f"no {wanted}") if isinstance(answer, dict) else "not a JSON object"
         except (OSError, http.client.HTTPException, json.JSONDecodeError) as e:
             problem = e
         if attempt < TRIES - 1:
@@ -146,9 +146,12 @@ def join(drawn: list[dict]) -> list[dict]:
         for buoy in buoys:
             apart = metres(buoy["at"], copy["at"])
             alike = bool(copy["name"]) and copy["name"] == buoy["name"]
-            if copy["band"] in buoy["bands"]:
+            if (copy["band"], copy["cell"]) in buoy["cells"]:
+                # One chart draws a buoy once, so this is another, even of the same name.
+                same = False
+            elif copy["band"] in buoy["bands"]:
                 # Two charts of one scale overlap at their edges, and each draws the buoy there.
-                same = alike and apart <= NEAR
+                same = alike and copy["kind"] == buoy["kind"] and apart <= NEAR
             else:
                 same = copy["kind"] == buoy["kind"] and apart <= (SAME_NAME if alike else NEAR)
             # A copy named alike before one that is only near.
@@ -156,9 +159,11 @@ def join(drawn: list[dict]) -> list[dict]:
                 nearest = ((not alike, apart), buoy)
         if nearest:
             nearest[1]["bands"].append(copy["band"])
+            nearest[1]["cells"].append((copy["band"], copy["cell"]))
             nearest[1]["name"] = nearest[1]["name"] or copy["name"]
         else:
-            buoys.append({"kind": copy["kind"], "name": copy["name"], "at": copy["at"], "bands": [copy["band"]]})
+            buoys.append({"kind": copy["kind"], "name": copy["name"], "at": copy["at"],
+                          "bands": [copy["band"]], "cells": [(copy["band"], copy["cell"])]})
     return buoys
 
 
@@ -178,7 +183,7 @@ def read(src: str) -> list[dict]:
                 if drawn_as is None or any(w <= lon <= e and s <= lat <= n for w, s, e, n in LAKES):
                     continue
                 name = re.sub(r"\s+", " ", p.get("OBJNAM") or "").strip()
-                drawn.append({"band": band, "kind": drawn_as, "name": name, "at": (lon, lat)})
+                drawn.append({"band": band, "cell": str(p.get("DSNM") or ""), "kind": drawn_as, "name": name, "at": (lon, lat)})
     return join(drawn)
 
 
@@ -241,8 +246,8 @@ def describe(buoy: dict) -> str:
 
 
 def selftest() -> None:
-    def copy(band: str, name: str, east: float, kind: str = "green") -> dict:
-        return {"band": band, "name": name, "kind": kind, "at": (-122.4 + east / 75000, 47.7)}
+    def copy(band: str, name: str, east: float, kind: str = "green", cell: str = "A") -> dict:
+        return {"band": band, "cell": cell, "name": name, "kind": kind, "at": (-122.4 + east / 75000, 47.7)}
 
     def joined(*copies: dict) -> list[tuple[str, int]]:
         return [(b["name"], len(b["bands"])) for b in join(list(copies))]
@@ -258,7 +263,9 @@ def selftest() -> None:
     assert joined(copy("harbour", "Harbor Buoy 1", 0), copy("harbour", "Harbor Buoy 3", 50),
                   copy("coastal", "Harbor Buoy 3", 10), copy("coastal", "Harbor Buoy 1", 40)) == [("Harbor Buoy 1", 2), ("Harbor Buoy 3", 2)]
     # One buoy where two charts of one scale overlap.
-    assert joined(copy("harbour", "Point Buoy 1", 0), copy("harbour", "Point Buoy 1", 5)) == [("Point Buoy 1", 2)]
+    assert joined(copy("harbour", "Point Buoy 1", 0), copy("harbour", "Point Buoy 1", 5, cell="B")) == [("Point Buoy 1", 2)]
+    # But two of one name on one chart are two buoys.
+    assert len(joined(copy("harbour", "Entrance Buoy", 0), copy("harbour", "Entrance Buoy", 50))) == 2
     # An unnamed copy near a named buoy is that buoy, unless it is the other colour.
     assert joined(copy("harbour", "", 0), copy("coastal", "Point Buoy 1", 30)) == [("Point Buoy 1", 2)]
     assert len(joined(copy("harbour", "", 0, "red"), copy("coastal", "Point Buoy 1", 30))) == 2
