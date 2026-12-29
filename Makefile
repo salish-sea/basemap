@@ -450,8 +450,13 @@ $(BASIN_CACHE)/fetched:
 	mkdir -p $(BASIN_CACHE)
 	uv run -q scripts/basin.py fetch $(BASIN_CACHE)
 	touch $@
-$(OUT)/places-basin.json: $(BASIN_CACHE)/fetched scripts/basin.py
-	mkdir -p $(OUT)
+# The record of that date, so that going back to an earlier one rebuilds the outline.
+BASIN_SETTINGS := $(OUT)/basin-settings
+$(BASIN_SETTINGS): FORCE
+	mkdir -p $(dir $@)
+	@echo '$(BASIN_DATE)' > $@.new
+	@if cmp -s $@.new $@; then rm $@.new; else mv $@.new $@; fi
+$(OUT)/places-basin.json: $(BASIN_CACHE)/fetched scripts/basin.py $(BASIN_SETTINGS)
 	uv run -q scripts/basin.py build $(BASIN_CACHE) $@
 
 # Every name is kept (-r1); each leaves the tiles below its own zoom.
