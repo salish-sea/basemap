@@ -28,7 +28,7 @@ const images: string | undefined = style.metadata?.['salishsea:images'];
 const places: Record<string, string> = style.metadata?.['salishsea:places'] ?? {};
 const lists = Object.entries(places).map(([name, url]) => {
   const list = JSON.parse(readFileSync(`${src}/places-${name}.json`, 'utf8'));
-  return `<li><p>${link(url)}</p><p>${escape(list.about)}. ${(list.places ?? list.features).length.toLocaleString('en')} ${list.features ? ({ regions: 'regions', ferries: 'routes' } as Record<string, string>)[name] ?? 'outlines' : 'places'}. ` +
+  return `<li><p>${link(url)}</p><p>${escape(list.about)}. ${(list.places ?? list.features).length.toLocaleString('en')} ${list.features ? ({ regions: 'regions', ferries: 'routes', basin: 'outline' } as Record<string, string>)[name] ?? 'outlines' : 'places'}. ` +
     `${escape(list.licence)}; credit “${escape(list.attribution)}”.</p></li>`;
 });
 const water: { mask?: string; grid?: string } | undefined = style.metadata?.['salishsea:water'];
@@ -174,7 +174,8 @@ ${images ? `
 ` : ''}${lists.length ? `
 <h2 id="place-lists">Place lists</h2>
 <p>For a search that takes people to a place on the map. Each list is JSON: its <code>columns</code> names the fields, and each place is a row of them: the name, its kind, a longitude and latitude, a MapLibre zoom to view it from, and any other names it goes by. The <code>gazetteers</code> and <code>osm</code> lists are for search; <code>parks</code> is not, and a search shouldn't load it (${decision('018', '018-the-names-the-map-labels-are-published-as-lists.md')}).</p>
-<p>The water regions' list is GeoJSON instead: each feature has a <code>name</code> to show a person, such as “Mud Bay (Sucia Island)” where several share a name, and a <code>base</code> name, as the map labels it (${decision('027', '027-every-water-name-has-a-region-and-the-regions-cover-the-water.md')}).</p>
+<p>The water regions' list is GeoJSON instead: each feature has a <code>name</code> to show a person, such as “Mud Bay (Sucia Island)” where several share a name, and a <code>base</code> name, as the map labels it (${decision('027', '027-every-water-name-has-a-region-and-the-regions-cover-the-water.md')}).</p>${places.basin ? `
+<p>The <code>basin</code> list is GeoJSON too, with one feature: the outline of the Salish Sea and the land that drains to it, for shading a map outside it or telling whether a point is in it (${decision('036', '036-the-salish-seas-basin-is-published-as-one-outline.md')}).</p>` : ''}
 <ul>
 ${lists.join('\n')}
 </ul>
