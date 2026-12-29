@@ -11,11 +11,11 @@ It is published at `tiles.salishsea.io` as a [MapLibre](https://maplibre.org) st
 ## The newest version
 
 <!-- newest-version: written by scripts/readme-version.ts -->
-The newest version is **2026.12.5**.
+The newest version is **2026.12.6**.
 
-- Its index page shows the map and every name it labels, and links every file it is made of: https://tiles.salishsea.io/2026.12.5/index.html
-- Its style, for a MapLibre map: https://tiles.salishsea.io/2026.12.5/style.json
-- Its dark style, for the evening: https://tiles.salishsea.io/2026.12.5/style-dark.json
+- Its index page shows the map and every name it labels, and links every file it is made of: https://tiles.salishsea.io/2026.12.6/index.html
+- Its style, for a MapLibre map: https://tiles.salishsea.io/2026.12.6/style.json
+- Its dark style, for the evening: https://tiles.salishsea.io/2026.12.6/style-dark.json
 <!-- /newest-version -->
 
 **Start from a version's index page.** It shows the version's map and a table of every name the map labels, with the zoom each first appears at: choose a name to see it on the map. It also links every file the version is made of. The same table is in `names.tsv` beside the page, for a spreadsheet. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
@@ -23,7 +23,7 @@ The newest version is **2026.12.5**.
 You can't build the URLs of the image tiles or the place lists from a version number. They are named for what they hold, so that versions which don't change them share one set of files. Find them on the index page, or in the metadata of the version's style:
 
 ```sh
-curl -s https://tiles.salishsea.io/2026.12.5/style.json | jq .metadata
+curl -s https://tiles.salishsea.io/2026.12.6/style.json | jq .metadata
 ```
 
 ## Using it
@@ -40,7 +40,7 @@ setWorkerUrl(maplibreWorker);
 addProtocol('pmtiles', new Protocol().tile);
 const map = new Map({
   container: 'map',
-  style: 'https://tiles.salishsea.io/2026.12.5/style.json',
+  style: 'https://tiles.salishsea.io/2026.12.6/style.json',
   center: [-123.1, 48.5], zoom: 9,
   minZoom: 3, maxBounds: [[-180, 15], [-90, 70]],
 });
@@ -76,7 +76,7 @@ const map = L.map('map', {
   center: [48.5, -123.1], zoom: 10,
   minZoom: 4, maxBounds: [[15, -180], [70, -90]],
 });
-const basemap = L.maplibreGL({ style: 'https://tiles.salishsea.io/2026.12.5/style.json' }).addTo(map);
+const basemap = L.maplibreGL({ style: 'https://tiles.salishsea.io/2026.12.6/style.json' }).addTo(map);
 ```
 
 **Or show the [image tiles](#image-tiles)** as an ordinary tile layer, which needs nothing but Leaflet. They have no labels, and from zoom 11 they cover only the Salish Sea's shore, so a map that lets people zoom in away from the shore shows only Leaflet's grey background there. Give the layer its credits yourself:
