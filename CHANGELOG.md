@@ -4,6 +4,10 @@ What changed in each version of the basemap, for someone using it, newest first.
 
 ## Unreleased
 
+## 2026.12.6 — 2026-12-29
+
+[Index page](https://tiles.salishsea.io/2026.12.6/index.html) · [Changes](https://github.com/salish-sea/basemap/compare/2026.12.5...2026.12.6)
+
 - A new list, `places-basin.json`, holds one outline of the Salish Sea and the land that drains to it, for a site that wants to shade its map outside the Salish Sea, or tell whether a sighting was in it, by the watershed's real edge rather than by a rectangle. It runs from Olympia to the head of Bute Inlet and from Cape Flattery to the crest of the Cascades, with the Fraser only as far up as the top of its canyon, near Lytton. It is GeoJSON, about 14 KB compressed, from government data only, and is named in the style's metadata under `salishsea:places` as `basin`. Nothing on the map changes ([decision 036](decisions/036-the-salish-seas-basin-is-published-as-one-outline.md)).
 
 ## 2026.12.5 — 2026-12-27
