@@ -94,9 +94,9 @@ ARCHIVE_FILES := $(IMAGE_ARCHIVES) $(OUT)/landmarks.pmtiles $(OUT)/routes.pmtile
 archives: assets fonts build/sprites/landmarks-dark@2x.png $(ARCHIVE_FILES)
 images: $(OUT)/images/done
 # The names the map labels, as lists a site can search, the parks on the shore, and the ferry
-# routes (decisions/018).
+# routes (decisions/018); and the outline of the Salish Sea and the land that drains to it (decisions/036).
 places: $(OUT)/places-gazetteers.json $(OUT)/places-osm.json $(OUT)/places-parks.json $(OUT)/places-regions.json \
-  $(OUT)/places-outlines.json $(OUT)/places-ferries.json
+  $(OUT)/places-outlines.json $(OUT)/places-basin.json $(OUT)/places-ferries.json
 # The sea as a grid, for measuring distance by water (decisions/028).
 water: $(OUT)/water-mask.png $(OUT)/water-mask.json
 
@@ -440,6 +440,24 @@ $(OUT)/places-outlines.json: $(OUT)/region-land.geojsons $(OUT)/water-mask.png $
 	uv run -q scripts/outlines.py $(OUT)/region-land.geojsons $(OUT)/water-mask.png $@ \
 	  $(addprefix --gnis=,$(GNIS)) --cgn=$(CGN) --bbox=$(OUTLINES_BBOX) --land-bbox=$(REGIONS_BBOX) \
 	  --waterfronts=waterfronts.json
+
+# The outline of the Salish Sea and the land that drains to it (decisions/036), the same for every
+# region. The watersheds it joins hardly ever change, so they are fetched once into a folder
+# named for the date; change the date to fetch them again.
+BASIN_DATE := 261228
+BASIN_CACHE := $(CACHE)/basin-$(BASIN_DATE)
+$(BASIN_CACHE)/fetched:
+	mkdir -p $(BASIN_CACHE)
+	uv run -q scripts/basin.py fetch $(BASIN_CACHE)
+	touch $@
+# The record of that date, so that going back to an earlier one rebuilds the outline.
+BASIN_SETTINGS := $(OUT)/basin-settings
+$(BASIN_SETTINGS): FORCE
+	mkdir -p $(dir $@)
+	@echo '$(BASIN_DATE)' > $@.new
+	@if cmp -s $@.new $@; then rm $@.new; else mv $@.new $@; fi
+$(OUT)/places-basin.json: $(BASIN_CACHE)/fetched scripts/basin.py $(BASIN_SETTINGS)
+	uv run -q scripts/basin.py build $(BASIN_CACHE) $@
 
 # Every name is kept (-r1); each leaves the tiles below its own zoom.
 $(OUT)/marine.pmtiles: $(OUT)/names.geojsons $(OUT)/boundary.geojsons
